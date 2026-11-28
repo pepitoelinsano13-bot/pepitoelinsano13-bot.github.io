@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b110e">
+  <meta name="description" content="Repuestos originales y OEM para Land Rover Defender, Discovery, Range Rover y Freelander con trazabilidad por código NovaCode.">
+  <title>Land Rover Repuestos Argentina - Catálogo Oficial</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="site-header">
+    <a href="index.html" class="brand-wrapper">
+      <div class="lr-oval-logo">Land Rover</div>
+      <div class="brand-title">
+        <span class="brand-name">Repuestos & Taller</span>
+        <span class="brand-subtitle">Defender • Discovery • Range Rover</span>
+      </div>
+    </a>
+    <div class="nav-actions">
+      <a href="admin.html" class="btn-nav btn-nav-admin" title="Panel de Taller y Escáner">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+        <span>Escáner Taller</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero-section">
+    <div class="hero-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+      Envíos a todo el país • Garantía OEM 100%
+    </div>
+    <h1 class="hero-title">Repuestos Land Rover con Trazabilidad NovaCode</h1>
+    <p class="hero-subtitle">
+      Filtra por modelo o número de pieza OEM. Cada pieza cuenta con su código físico escaneable para verificación inmediata de autenticidad y stock.
+    </p>
+
+    <!-- Barra de búsqueda -->
+    <div class="search-container">
+      <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" id="search-input" class="search-input" placeholder="Buscar por OEM (ej. LR013148, RNB000740) o nombre de repuesto...">
+    </div>
+  </section>
+
+  <!-- Filtros -->
+  <section class="filters-bar">
+    <!-- Modelos -->
+    <div class="filters-scroll" id="model-filters">
+      <button class="filter-btn active" data-model="all">Todos los Modelos</button>
+      <button class="filter-btn" data-model="Defender">Defender (90/110/Td5/Puma)</button>
+      <button class="filter-btn" data-model="Discovery">Discovery (1, 2, 3, 4, 5)</button>
+      <button class="filter-btn" data-model="Range Rover">Range Rover (Classic, Sport, Vogue)</button>
+      <button class="filter-btn" data-model="Freelander">Freelander (1 & 2)</button>
+    </div>
+
+    <!-- Categorías -->
+    <div class="filters-scroll" id="category-filters">
+      <button class="filter-btn active" data-category="all">Todas las Categorías</button>
+      <button class="filter-btn" data-category="suspension">Suspensión & Neumática</button>
+      <button class="filter-btn" data-category="motor">Motor & Refrigeración</button>
+      <button class="filter-btn" data-category="frenos">Frenos</button>
+      <button class="filter-btn" data-category="transmision">Transmisión</button>
+      <button class="filter-btn" data-category="iluminacion">Iluminación</button>
+      <button class="filter-btn" data-category="accesorios">Off-Road & Accesorios</button>
+    </div>
+  </section>
+
+  <!-- Catálogo Grid -->
+  <main class="catalog-section">
+    <div id="catalog-grid" class="catalog-grid">
+      <!-- Los repuestos se cargan dinámicamente -->
+    </div>
+  </main>
+
+  <!-- Modal de Etiqueta NovaCode Imprimible -->
+  <div id="sticker-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="font-size: 1.1rem; color: #fff;">Etiqueta NovaCode del Repuesto</h3>
+        <button id="btn-close-modal" class="btn-nav" style="padding: 4px 8px;">✕</button>
+      </div>
+
+      <!-- Sticker simulado -->
+      <div class="printable-sticker" id="printable-area">
+        <div class="sticker-header">
+          <span class="sticker-logo">LAND ROVER OEM</span>
+          <span id="sticker-id" style="font-size: 0.75rem; font-family: monospace;">LR-101</span>
+        </div>
+        <div id="sticker-name" class="sticker-part-name">Fuelle Suspensión Delantera</div>
+        <div id="sticker-oem" class="sticker-oem">RNB000740</div>
+        <canvas id="sticker-canvas" class="sticker-canvas"></canvas>
+        <div class="sticker-footer">Escanear con NovaCode Scanner para Verificar / Marcar Venta</div>
+      </div>
+
+      <div style="display: flex; gap: 10px;">
+        <button id="btn-print-sticker" class="btn-nav" style="flex: 1; justify-content: center; background: var(--accent-emerald); color: #fff;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          Imprimir Etiqueta
+        </button>
+        <button id="btn-download-sticker-png" class="btn-nav" style="flex: 1; justify-content: center;">
+          Descargar PNG
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="lr-oval-logo" style="display: inline-block; margin-bottom: 12px;">Land Rover Repuestos</div>
+    <p>Especialistas en repuestos originales y OEM para vehículos 4x4 Land Rover en Argentina.</p>
+    <div class="footer-links">
+      <a href="admin.html">Acceso a Taller y Depósito</a>
+      <span>•</span>
+      <a href="https://wa.me/5491100000000" target="_blank">Atención WhatsApp</a>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/codec.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/catalog.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const searchInput = document.getElementById('search-input');
+      const catalogGrid = document.getElementById('catalog-grid');
+      const modelFilters = document.querySelectorAll('#model-filters .filter-btn');
+      const categoryFilters = document.querySelectorAll('#category-filters .filter-btn');
+
+      // Modal
+      const modal = document.getElementById('sticker-modal');
+      const btnCloseModal = document.getElementById('btn-close-modal');
+      const stickerCanvas = document.getElementById('sticker-canvas');
+      const stickerName = document.getElementById('sticker-name');
+      const stickerOEM = document.getElementById('sticker-oem');
+      const stickerId = document.getElementById('sticker-id');
+      const btnPrint = document.getElementById('btn-print-sticker');
+      const btnDownloadPNG = document.getElementById('btn-download-sticker-png');
+
+      let currentModel = 'all';
+      let currentCategory = 'all';
+      let searchQuery = '';
+      let activePartForSticker = null;
+
+      // Leer query param si viene de escaneo (ej ?part=RNB000740)
+      const urlParams = new URLSearchParams(window.location.search);
+      const targetOEM = urlParams.get('part');
+      if (targetOEM) {
+        searchInput.value = targetOEM;
+        searchQuery = targetOEM.toLowerCase();
+      }
+
+      function renderCatalog() {
+        const parts = LRCatalog.getAll();
+        const filtered = parts.filter(p => {
+          const matchSearch = !searchQuery ||
+            p.name.toLowerCase().includes(searchQuery) ||
+            p.oem.toLowerCase().includes(searchQuery) ||
+            p.brand.toLowerCase().includes(searchQuery);
+
+          const matchModel = currentModel === 'all' || p.models.some(m => m.toLowerCase().includes(currentModel.toLowerCase()));
+          const matchCat = currentCategory === 'all' || p.category === currentCategory;
+
+          return matchSearch && matchModel && matchCat;
+        });
+
+        if (filtered.length === 0) {
+          catalogGrid.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-muted);">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 12px; opacity: 0.5;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <h3>No se encontraron repuestos con los filtros seleccionados</h3>
+              <p style="margin-top: 8px;">Intenta buscar por número OEM o seleccionar "Todos los Modelos".</p>
+            </div>
+          `;
+          return;
+        }
+
+        catalogGrid.innerHTML = filtered.map(p => {
+          const inStock = p.stock > 0;
+          const stockBadge = inStock
+            ? `<span class="badge-stock badge-in-stock">En Stock (${p.stock})</span>`
+            : `<span class="badge-stock badge-out-stock">Agotado</span>`;
+
+          const waText = encodeURIComponent(`Hola, quiero comprar el repuesto Land Rover: ${p.name} (OEM: ${p.oem}) por $${p.priceARS.toLocaleString('es-AR')}`);
+          const waUrl = `https://wa.me/5491100000000?text=${waText}`;
+
+          return `
+            <div class="part-card" data-id="${p.id}">
+              <div>
+                <div class="part-header">
+                  <span class="oem-tag">OEM ${p.oem}</span>
+                  ${stockBadge}
+                </div>
+                <h3 class="part-name" style="margin: 10px 0 4px;">${p.name}</h3>
+                <div class="part-brand">${p.brand} • ${p.condition}</div>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin: 8px 0 12px; line-height: 1.4;">${p.description}</p>
+                <div class="part-models">
+                  ${p.models.map(m => `<span class="model-pill">${m}</span>`).join('')}
+                </div>
+              </div>
+
+              <div>
+                <div class="part-pricing">
+                  <div>
+                    <div class="price-ars">$${p.priceARS.toLocaleString('es-AR')}</div>
+                    <div class="price-usd">u$s ${p.priceUSD}</div>
+                  </div>
+                  <div style="font-size: 0.78rem; color: var(--text-muted); text-align: right;">
+                    Ventas: ${p.soldCount || 0}
+                  </div>
+                </div>
+
+                <div class="part-actions" style="margin-top: 14px;">
+                  <a href="${waUrl}" target="_blank" class="btn-buy-wa">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    Comprar
+                  </a>
+                  <button class="btn-nova-badge" title="Ver e imprimir etiqueta con código NovaCode" onclick="showSticker('${p.id}')">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Filtrado por buscador
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.toLowerCase().trim();
+        renderCatalog();
+      });
+
+      // Filtros de modelo
+      modelFilters.forEach(btn => {
+        btn.addEventListener('click', () => {
+          modelFilters.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentModel = btn.getAttribute('data-model');
+          renderCatalog();
+        });
+      });
+
+      // Filtros de categoría
+      categoryFilters.forEach(btn => {
+        btn.addEventListener('click', () => {
+          categoryFilters.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentCategory = btn.getAttribute('data-category');
+          renderCatalog();
+        });
+      });
+
+      // Modal de Sticker NovaCode
+      window.showSticker = function(partId) {
+        const part = LRCatalog.getById(partId);
+        if (!part) return;
+        activePartForSticker = part;
+
+        stickerName.textContent = part.name;
+        stickerOEM.textContent = part.oem;
+        stickerId.textContent = part.id;
+
+        const scanUrl = LRCatalog.getNovaCodeUrl(part);
+        NovaGenerator.renderToCanvas(scanUrl, stickerCanvas, {
+          cellSize: 7,
+          margin: 2,
+          fgColor: '#000000',
+          bgColor: '#ffffff',
+          style: 'square'
+        });
+
+        modal.classList.add('show');
+      };
+
+      btnCloseModal.addEventListener('click', () => {
+        modal.classList.remove('show');
+      });
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('show');
+      });
+
+      // Imprimir etiqueta
+      btnPrint.addEventListener('click', () => {
+        window.print();
+      });
+
+      // Descargar PNG
+      btnDownloadPNG.addEventListener('click', () => {
+        if (!activePartForSticker) return;
+        const link = document.createElement('a');
+        link.download = `etiqueta-${activePartForSticker.oem}.png`;
+        link.href = stickerCanvas.toDataURL('image/png');
+        link.click();
+      });
+
+      // Actualizar si el catálogo cambia
+      window.addEventListener('lrcatalog:updated', renderCatalog);
+
+      renderCatalog();
+    });
+  </script>
+</body>
+</html>
