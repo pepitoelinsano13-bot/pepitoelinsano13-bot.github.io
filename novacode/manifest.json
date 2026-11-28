@@ -1,0 +1,22 @@
+{
+  "name": "NovaCode - Escáner Propietario",
+  "short_name": "NovaCode",
+  "description": "Sistema propietario de códigos escaneables con cámara de celular y redirección automática.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

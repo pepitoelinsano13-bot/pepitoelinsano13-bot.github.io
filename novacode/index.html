@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#090d16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Sistema propietario de códigos escaneables NovaCode con lector de cámara móvil y redirección automática.">
+  <title>NovaCode - Escáner Propietario</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Encabezado de la App -->
+  <header class="app-header">
+    <div class="logo-brand">
+      <div class="logo-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+      </div>
+      <span>NovaCode</span>
+    </div>
+    <div class="header-actions">
+      <button id="btn-torch" class="icon-btn" title="Linterna">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+      </button>
+      <button id="btn-switch-cam" class="icon-btn" title="Cambiar Cámara">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 10c0-4.418-3.582-8-8-8s-8 3.582-8 8c0 1.5.4 2.9 1.1 4.1L3 17h6v-6l-2.4 2.4C6.1 12.4 5.8 11.2 5.8 10c0-3.4 2.8-6.2 6.2-6.2s6.2 2.8 6.2 6.2c0 2.2-1.2 4.1-3 5.2l1 1.7c2.3-1.4 3.8-3.9 3.8-6.9z"/>
+        </svg>
+      </button>
+      <button id="btn-sound-toggle" class="icon-btn active" title="Sonido">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="app-main">
+
+    <!-- 1. VISTA ESCÁNER -->
+    <section id="view-scan" class="view-section active">
+      <div class="camera-container">
+        <video id="camera-video" playsinline muted autoplay></video>
+        <canvas id="scanner-canvas"></canvas>
+      </div>
+
+      <!-- Estado superior -->
+      <div class="status-pill">
+        <span class="scanner-hint-dot"></span>
+        <span id="scan-status-text">Buscando NovaCode...</span>
+      </div>
+
+      <!-- HUD con marco objetivo y láser -->
+      <div class="scanner-hud">
+        <div class="target-frame">
+          <span class="corner-bl"></span>
+          <span class="corner-br"></span>
+          <div class="laser-line"></div>
+        </div>
+        <div class="scanner-hint">
+          <span>Apunta la cámara al código NovaCode</span>
+        </div>
+      </div>
+
+      <!-- Tarjeta Flotante de Resultado -->
+      <div id="result-popup" class="result-card-container">
+        <div class="result-card">
+          <div class="result-header">
+            <span class="result-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              NovaCode Válido
+            </span>
+            <button id="btn-close-result" class="icon-btn" style="width: 28px; height: 28px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+
+          <div class="result-url-box">
+            <span id="result-domain" class="result-domain">ENLACE WEB</span>
+            <div id="result-url" class="result-full-url">https://...</div>
+          </div>
+
+          <div class="result-actions">
+            <button id="btn-open-url" class="btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              Abrir Enlace
+            </button>
+            <button id="btn-copy-url" class="btn-secondary" title="Copiar enlace">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+          </div>
+
+          <div class="auto-redirect-toggle">
+            <span>Redirigir automáticamente al detectar</span>
+            <label class="switch">
+              <input type="checkbox" id="chk-auto-redirect">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. VISTA GENERADOR -->
+    <section id="view-gen" class="view-section">
+      <div class="content-container">
+        <div class="card">
+          <div class="card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            Generar Nuevo NovaCode
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="input-url">URL Objetivo o Enlace</label>
+            <input type="url" id="input-url" class="text-input" placeholder="https://ejemplo.com/promo" value="https://google.com">
+          </div>
+
+          <!-- Accesos directos -->
+          <div class="chips-row">
+            <button class="chip-btn" data-prefix="https://">🌐 Web</button>
+            <button class="chip-btn" data-prefix="https://wa.me/">💬 WhatsApp</button>
+            <button class="chip-btn" data-prefix="https://maps.google.com/?q=">📍 Google Maps</button>
+            <button class="chip-btn" data-prefix="https://instagram.com/">📸 Instagram</button>
+          </div>
+
+          <!-- Opciones de personalización -->
+          <div class="customizer-grid">
+            <div class="input-group">
+              <label class="input-label">Color Código</label>
+              <div class="color-picker-wrap">
+                <input type="color" id="gen-fg-color" class="color-input" value="#00f2fe">
+                <span id="fg-val" style="font-size: 0.8rem; font-family: monospace;">#00f2fe</span>
+              </div>
+            </div>
+
+            <div class="input-group">
+              <label class="input-label">Color Fondo</label>
+              <div class="color-picker-wrap">
+                <input type="color" id="gen-bg-color" class="color-input" value="#090d16">
+                <span id="bg-val" style="font-size: 0.8rem; font-family: monospace;">#090d16</span>
+              </div>
+            </div>
+
+            <div class="input-group">
+              <label class="input-label">Estilo de Celdas</label>
+              <select id="gen-style" class="select-input">
+                <option value="rounded" selected>Suave Redondeado</option>
+                <option value="dots">Puntos Modernos</option>
+                <option value="square">Cuadrado Técnico</option>
+              </select>
+            </div>
+
+            <div class="input-group">
+              <label class="input-label">Icono Central</label>
+              <select id="gen-logo" class="select-input">
+                <option value="" selected>Ninguno (Estándar)</option>
+                <option value="star">★ Estrella</option>
+                <option value="zap">⚡ Rayo</option>
+                <option value="text">Texto Corto</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vista Previa y Descarga -->
+        <div class="card">
+          <div class="card-title">Vista Previa</div>
+          <div class="preview-box">
+            <canvas id="preview-canvas"></canvas>
+            <div class="export-actions">
+              <button id="btn-download-png" class="btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Descargar PNG
+              </button>
+              <button id="btn-download-svg" class="btn-secondary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                Descargar SVG
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. VISTA HISTORIAL -->
+    <section id="view-history" class="view-section">
+      <div class="content-container">
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="card-title">Historial de Escaneos</div>
+            <button id="btn-clear-history" class="btn-secondary" style="padding: 6px 12px; font-size: 0.8rem; color: var(--danger);">Borrar</button>
+          </div>
+          <div id="history-container" class="history-list">
+            <!-- Items dinámicos -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. VISTA INFORMACIÓN -->
+    <section id="view-info" class="view-section">
+      <div class="content-container">
+        <div class="card">
+          <div class="card-title">¿Qué es NovaCode?</div>
+          <p style="font-size: 0.9rem; line-height: 1.6; color: var(--text-muted);">
+            <strong>NovaCode</strong> es un sistema propietario de códigos bidimensionales ópticos diseñado para brindar máxima velocidad, seguridad y estilo de marca.
+          </p>
+          <ul style="font-size: 0.88rem; line-height: 1.6; color: var(--text-muted); padding-left: 20px;">
+            <li><strong>Propietario y Seguro:</strong> Lectores genéricos de QR no interpretan estos códigos. Solo tu aplicación y tu ecosistema pueden leerlos.</li>
+            <li><strong>Tolerancia a Daños:</strong> Corrección Reed-Solomon en GF(2<sup>8</sup>) que recupera URLs incluso si el código está sucio, cubierto o lleva un logo.</li>
+            <li><strong>Compresión Inteligente:</strong> Tokenización de protocolos y TLDs para permitir celdas grandes y escaneo instantáneo a distancia.</li>
+            <li><strong>Visión Rápida en Celulares:</strong> Optimizado para correr a 60 FPS en navegadores móviles estándar.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Barra de Navegación Inferior -->
+  <nav class="app-nav">
+    <button class="nav-tab active" data-view="view-scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+      <span>Escanear</span>
+    </button>
+    <button class="nav-tab" data-view="view-gen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7"></rect>
+        <rect x="14" y="3" width="7" height="7"></rect>
+        <rect x="14" y="14" width="7" height="7"></rect>
+        <rect x="3" y="14" width="7" height="7"></rect>
+      </svg>
+      <span>Generador</span>
+    </button>
+    <button class="nav-tab" data-view="view-history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <polyline points="12 6 12 12 16 14"></polyline>
+      </svg>
+      <span>Historial</span>
+    </button>
+    <button class="nav-tab" data-view="view-info">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="16" x2="12" y2="12"></line>
+        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+      </svg>
+      <span>Info</span>
+    </button>
+  </nav>
+
+  <!-- Scripts -->
+  <script src="js/codec.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/detector.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
