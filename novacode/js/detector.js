@@ -84,7 +84,7 @@
       }
 
       // 2. Umbralización adaptativa local rápida (Integral Image)
-      const blockSize = Math.max(15, Math.floor(width / 32)) | 1;
+      const blockSize = Math.max(35, Math.floor(width / 8)) | 1;
       const halfBlock = Math.floor(blockSize / 2);
       const cConstant = 7;
 

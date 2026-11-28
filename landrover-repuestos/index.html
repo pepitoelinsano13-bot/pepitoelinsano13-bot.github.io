@@ -80,8 +80,14 @@
     <div class="bottom-drawer">
       <div class="drawer-drag-pill"></div>
       <div style="display: flex; justify-content: space-between; align-items: center;">
-        <h3 style="font-size: 1.05rem; color: #fff;">Etiqueta NovaCode</h3>
+        <h3 style="font-size: 1.05rem; color: #fff;">Etiqueta de Repuesto</h3>
         <button id="btn-close-modal" style="background: none; border: none; color: #fff; font-size: 1.2rem; cursor: pointer;">✕</button>
+      </div>
+
+      <!-- Selector de Formato: Trapecio Rectángulo o Cuadrado Propietario -->
+      <div style="display: flex; gap: 6px; margin: 8px 0;">
+        <button id="btn-fmt-trape" class="filter-btn active" style="flex: 1; padding: 7px 8px; font-size: 0.78rem;">📐 Trapecio Rectángulo</button>
+        <button id="btn-fmt-square" class="filter-btn" style="flex: 1; padding: 7px 8px; font-size: 0.78rem;">⬛ Cuadrado Propietario</button>
       </div>
 
       <div class="printable-sticker">
@@ -92,7 +98,7 @@
         <div id="sticker-name" style="font-size: 0.95rem; font-weight: 800;"></div>
         <div id="sticker-oem" style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;"></div>
         <canvas id="sticker-canvas" style="width: 240px; height: 216px; max-width: 100%;"></canvas>
-        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">Trapecio Rectángulo • Escanear con Cámara</div>
+        <div id="sticker-caption" style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">Trapecio Rectángulo • Escanear con Cámara</div>
       </div>
 
       <div style="display: flex; gap: 8px;">
@@ -103,7 +109,10 @@
   </div>
 
   <!-- Scripts -->
+  <script src="js/codec.js"></script>
+  <script src="js/generator.js"></script>
   <script src="js/trapecode.js"></script>
+  <script src="js/trapecode-detector.js"></script>
   <script src="js/catalog.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -212,6 +221,46 @@
         });
       });
 
+      let stickerFormat = 'trape'; // 'trape' | 'square'
+      const btnFmtTrape = document.getElementById('btn-fmt-trape');
+      const btnFmtSquare = document.getElementById('btn-fmt-square');
+      const stickerCaption = document.getElementById('sticker-caption');
+
+      function updateStickerCanvas() {
+        if (!activePart) return;
+        const scanUrl = LRCatalog.getNovaCodeUrl(activePart);
+        if (stickerFormat === 'trape') {
+          stickerCaption.textContent = "Trapecio Rectángulo • Escanear con Cámara";
+          TrapeCode.renderToCanvas(scanUrl, stickerCanvas, {
+            cellSize: 8,
+            margin: 2
+          });
+        } else {
+          stickerCaption.textContent = "Cuadrado Propietario • Escanear con Cámara";
+          NovaGenerator.renderToCanvas(scanUrl, stickerCanvas, {
+            cellSize: 8,
+            margin: 2,
+            style: 'square',
+            fgColor: '#000000',
+            bgColor: '#ffffff'
+          });
+        }
+      }
+
+      btnFmtTrape.addEventListener('click', () => {
+        stickerFormat = 'trape';
+        btnFmtTrape.classList.add('active');
+        btnFmtSquare.classList.remove('active');
+        updateStickerCanvas();
+      });
+
+      btnFmtSquare.addEventListener('click', () => {
+        stickerFormat = 'square';
+        btnFmtSquare.classList.add('active');
+        btnFmtTrape.classList.remove('active');
+        updateStickerCanvas();
+      });
+
       window.openSticker = function(id) {
         const p = LRCatalog.getById(id);
         if (!p) return;
@@ -221,12 +270,7 @@
         stickerOEM.textContent = p.oem;
         stickerId.textContent = p.id;
 
-        const scanUrl = LRCatalog.getNovaCodeUrl(p);
-        TrapeCode.renderToCanvas(scanUrl, stickerCanvas, {
-          cellSize: 8,
-          margin: 2
-        });
-
+        updateStickerCanvas();
         modal.classList.add('show');
       };
 

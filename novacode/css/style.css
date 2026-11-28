@@ -542,9 +542,8 @@ input:checked + .slider:before { transform: translateX(18px); }
   max-height: 260px;
   width: 100%;
   height: auto;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  background: #fff;
+  background: transparent;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.4));
 }
 
 .export-actions {

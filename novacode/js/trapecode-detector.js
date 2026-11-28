@@ -1,25 +1,31 @@
 /**
- * TrapecioRectanguloDetector - Detector y Decodificador en Tiempo Real (JavaScript / Canvas)
- * Reconocimiento de contornos trapezoidales rectángulos y homografía proyectiva a 60 FPS.
- * Detecta exclusivamente trapecios rectángulos (dos ángulos de 90° en el lateral izquierdo).
+ * TrapecioRectanguloDetector & UnifiedVisionDetector (JavaScript / Canvas)
+ * Detector de Visión por Computadora unificado a 60 FPS para cámaras de celulares:
+ * - Detección 1: Trapecio Rectángulo (2 ángulos de 90° en lateral izquierdo) por contornos y Douglas-Peucker.
+ * - Detección 2: Cuadrado Propietario (NovaCode B&W) por ratio de finders fiduciales (1:1:3:1:1).
+ * Invariante a rotación, escala e iluminación en tiempo real.
  */
 
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('../core/trapecio_rectangulo.js'));
+    const TR = require('../core/trapecio_rectangulo.js');
+    let Nova = null;
+    try { Nova = require('../core/codec.js'); } catch (e) {}
+    module.exports = factory(TR, Nova);
   } else {
-    root.RightTrapezoidDetector = factory(root.RightTrapezoidCode || root.TrapeCode);
+    root.RightTrapezoidDetector = factory(root.RightTrapezoidCode || root.TrapeCode, root.NovaCodec);
     root.TrapeDetector = root.RightTrapezoidDetector;
   }
-})(typeof self !== 'undefined' ? self : this, function (TrapeCode) {
+})(typeof self !== 'undefined' ? self : this, function (TRCode, NovaCode) {
 
-  const ROWS = TrapeCode.ROWS || 23;
-  const W_TOP = TrapeCode.W_TOP || 15;
-  const W_BOT = TrapeCode.W_BOT || 26;
+  const ROWS = TRCode.ROWS || 23;
+  const W_TOP = TRCode.W_TOP || 15;
+  const W_BOT = TRCode.W_BOT || 26;
 
   class RightTrapezoidDetector {
     constructor() {
-      this.codec = new TrapeCode.RightTrapezoidMatrix(ROWS, W_TOP, W_BOT);
+      this.rtc = new TRCode.RightTrapezoidMatrix(ROWS, W_TOP, W_BOT);
+      this.novaCodec = NovaCode ? new NovaCode.NovaCodeMatrix() : null;
     }
 
     static getPerspectiveTransform(src, dst) {
@@ -73,7 +79,6 @@
     }
 
     _orderRightTrapezoid(pts) {
-      // 1. Ordenar angularmente alrededor del centroide
       let cx = 0, cy = 0;
       for (let i = 0; i < 4; i++) { cx += pts[i].x; cy += pts[i].y; }
       cx /= 4; cy /= 4;
@@ -82,7 +87,6 @@
         return Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx);
       });
 
-      // 2. Calcular los 4 ángulos interiores mediante coseno
       const cosAngles = [];
       for (let i = 0; i < 4; i++) {
         const p = sorted[i];
@@ -95,12 +99,10 @@
         cosAngles.push({ idx: i, cosAbs: Math.abs(cosA) });
       }
 
-      // Ordenar por cercanía a 90° (cos más cercano a 0)
       cosAngles.sort((a, b) => a.cosAbs - b.cosAbs);
       const idx1 = cosAngles[0].idx;
       const idx2 = cosAngles[1].idx;
 
-      // Si no son adyacentes cíclicamente, fallback por diferencias de bases
       const diffIdx = Math.abs(idx1 - idx2);
       if (diffIdx !== 1 && diffIdx !== 3) {
         const L = [];
@@ -119,14 +121,12 @@
         return [TL, TR, BR, BL];
       }
 
-      // Los dos vértices de 90° son p_r1 y p_r2
       const p_r1 = sorted[idx1];
       const p_r2 = sorted[idx2];
       const otherIndices = [0, 1, 2, 3].filter(i => i !== idx1 && i !== idx2);
       const p_o1 = sorted[otherIndices[0]];
       const p_o2 = sorted[otherIndices[1]];
 
-      // Conectar cada vértice de 90° a su respectivo extremo opuesto
       const d1_1 = Math.hypot(p_r1.x - p_o1.x, p_r1.y - p_o1.y);
       const d1_2 = Math.hypot(p_r1.x - p_o2.x, p_r1.y - p_o2.y);
 
@@ -151,7 +151,6 @@
         BL = p_r1; BR = base1End;
       }
 
-      // Validar sentido horario
       const vTopX = TR.x - TL.x, vTopY = TR.y - TL.y;
       const vRightX = BR.x - TR.x, vRightY = BR.y - TR.y;
       const cross = vTopX * vRightY - vTopY * vRightX;
@@ -163,6 +162,260 @@
       return [TL, TR, BR, BL];
     }
 
+    _pointLineDist(p, a, b) {
+      const l2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y);
+      if (l2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2));
+      return Math.hypot(p.x - (a.x + t * (b.x - a.x)), p.y - (a.y + t * (b.y - a.y)));
+    }
+
+    _dpCurve(pts, eps) {
+      if (pts.length <= 2) return pts;
+      let maxD = 0, maxIdx = 0;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const d = this._pointLineDist(pts[i], pts[0], pts[pts.length - 1]);
+        if (d > maxD) { maxD = d; maxIdx = i; }
+      }
+      if (maxD > eps) {
+        const r1 = this._dpCurve(pts.slice(0, maxIdx + 1), eps);
+        const r2 = this._dpCurve(pts.slice(maxIdx), eps);
+        return r1.slice(0, r1.length - 1).concat(r2);
+      }
+      return [pts[0], pts[pts.length - 1]];
+    }
+
+    _approxClosedPolygon(pts, epsRatio = 0.035) {
+      if (pts.length < 4) return pts;
+      let peri = 0;
+      for (let i = 0; i < pts.length; i++) {
+        peri += Math.hypot(pts[(i + 1) % pts.length].x - pts[i].x, pts[(i + 1) % pts.length].y - pts[i].y);
+      }
+      const eps = epsRatio * peri;
+
+      let maxDist = 0, idxA = 0, idxB = 0;
+      const step = Math.max(1, Math.floor(pts.length / 50));
+      for (let i = 0; i < pts.length; i += step) {
+        for (let j = i + 1; j < pts.length; j += step) {
+          const d = (pts[i].x - pts[j].x) ** 2 + (pts[i].y - pts[j].y) ** 2;
+          if (d > maxDist) { maxDist = d; idxA = i; idxB = j; }
+        }
+      }
+
+      const curve1 = idxA < idxB ? pts.slice(idxA, idxB + 1) : pts.slice(idxA).concat(pts.slice(0, idxB + 1));
+      const curve2 = idxB < idxA ? pts.slice(idxB, idxA + 1) : pts.slice(idxB).concat(pts.slice(0, idxA + 1));
+
+      const p1 = this._dpCurve(curve1, eps);
+      const p2 = this._dpCurve(curve2, eps);
+      const poly = p1.slice(0, p1.length - 1).concat(p2.slice(0, p2.length - 1));
+      return poly;
+    }
+
+    _findContours(bin, w, h, minLen = 50) {
+      const visited = new Uint8Array(w * h);
+      const contours = [];
+      const dx = [1, 1, 0, -1, -1, -1, 0, 1];
+      const dy = [0, 1, 1, 1, 0, -1, -1, -1];
+
+      for (let y = 2; y < h - 2; y += 2) {
+        for (let x = 2; x < w - 2; x += 2) {
+          const idx = y * w + x;
+          if (bin[idx] === 1 && bin[idx - 1] === 0 && visited[idx] === 0) {
+            const contour = [{ x, y }];
+            visited[idx] = 1;
+            let cx = x, cy = y, dir = 7, steps = 0;
+            while (steps < 4000) {
+              steps++;
+              let nextDir = -1;
+              for (let i = 0; i < 8; i++) {
+                const checkDir = (dir + i) % 8;
+                const nx = cx + dx[checkDir], ny = cy + dy[checkDir];
+                if (nx >= 0 && nx < w && ny >= 0 && ny < h && bin[ny * w + nx] === 1) {
+                  nextDir = checkDir; cx = nx; cy = ny; break;
+                }
+              }
+              if (nextDir === -1 || (cx === x && cy === y)) break;
+              contour.push({ x: cx, y: cy });
+              visited[cy * w + cx] = 1;
+              dir = (nextDir + 5) % 8;
+            }
+            if (contour.length >= minLen) contours.push(contour);
+          }
+        }
+      }
+      return contours;
+    }
+
+    // --- RECONOCIMIENTO DE FINDERS CUADRADOS (1:1:3:1:1) ---
+    _findFinderPatterns(binary, width, height) {
+      const candidates = [];
+      const stepY = 3;
+      const stateCount = new Int32Array(5);
+
+      for (let y = 0; y < height; y += stepY) {
+        stateCount.fill(0);
+        let currentState = 0;
+        const rowOffset = y * width;
+
+        for (let x = 0; x < width; x++) {
+          const isBlack = binary[rowOffset + x] === 1;
+          if (isBlack) {
+            if ((currentState & 1) === 1) currentState++;
+            stateCount[currentState]++;
+          } else {
+            if ((currentState & 1) === 0) {
+              if (currentState === 4) {
+                if (this._checkRatio(stateCount)) {
+                  const centerCol = x - stateCount[4] - stateCount[3] - stateCount[2] / 2.0;
+                  const centerRow = this._crossCheckVertical(binary, centerCol, y, width, height, stateCount[2]);
+                  if (centerRow !== null) {
+                    candidates.push({ x: centerCol, y: centerRow });
+                  }
+                }
+                stateCount[0] = stateCount[2];
+                stateCount[1] = stateCount[3];
+                stateCount[2] = stateCount[4];
+                stateCount[3] = 1;
+                stateCount[4] = 0;
+                currentState = 3;
+                continue;
+              } else {
+                currentState++;
+              }
+            }
+            stateCount[currentState]++;
+          }
+        }
+      }
+
+      const unique = [];
+      for (const pt of candidates) {
+        let found = false;
+        for (const u of unique) {
+          if (Math.hypot(pt.x - u.x, pt.y - u.y) < 22) {
+            u.x = (u.x * u.count + pt.x) / (u.count + 1);
+            u.y = (u.y * u.count + pt.y) / (u.count + 1);
+            u.count++;
+            found = true;
+            break;
+          }
+        }
+        if (!found) unique.push({ x: pt.x, y: pt.y, count: 1 });
+      }
+
+      return unique.filter(u => u.count >= 2);
+    }
+
+    _checkRatio(state) {
+      const total = state[0] + state[1] + state[2] + state[3] + state[4];
+      if (total < 7) return false;
+      const unit = total / 7.0;
+      const maxVariance = unit * 0.75;
+      return Math.abs(unit - state[0]) < maxVariance &&
+             Math.abs(unit - state[1]) < maxVariance &&
+             Math.abs(3.0 * unit - state[2]) < 3.0 * maxVariance &&
+             Math.abs(unit - state[3]) < maxVariance &&
+             Math.abs(unit - state[4]) < maxVariance;
+    }
+
+    _crossCheckVertical(binary, startX, startY, width, height, centerCount) {
+      const col = Math.round(startX);
+      if (col < 0 || col >= width) return null;
+      const stateCount = new Int32Array(5);
+      let y = startY;
+
+      while (y >= 0 && binary[y * width + col] === 1) { stateCount[2]++; y--; }
+      if (y < 0) return null;
+      while (y >= 0 && binary[y * width + col] === 0) { stateCount[1]++; y--; }
+      if (y < 0) return null;
+      while (y >= 0 && binary[y * width + col] === 1) { stateCount[0]++; y--; }
+      if (y < 0) return null;
+
+      y = startY + 1;
+      while (y < height && binary[y * width + col] === 1) { stateCount[2]++; y++; }
+      if (y >= height) return null;
+      while (y < height && binary[y * width + col] === 0) { stateCount[3]++; y++; }
+      if (y >= height) return null;
+      while (y < height && binary[y * width + col] === 1) { stateCount[4]++; y++; }
+      if (y >= height) return null;
+
+      if (!this._checkRatio(stateCount)) return null;
+      return y - stateCount[4] - stateCount[3] - stateCount[2] / 2.0;
+    }
+
+    _tryDecodeSquareTrio(p0, p1, p2, binary, width, height) {
+      const pts = [p0, p1, p2];
+      const d01 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const d12 = Math.hypot(pts[1].x - pts[2].x, pts[1].y - pts[2].y);
+      const d20 = Math.hypot(pts[2].x - pts[0].x, pts[2].y - pts[0].y);
+
+      const dists = [d01, d12, d20];
+      let maxIdx = 0;
+      if (d12 > dists[maxIdx]) maxIdx = 1;
+      if (d20 > dists[maxIdx]) maxIdx = 2;
+
+      const tlIdx = (maxIdx + 2) % 3;
+      const tl = pts[tlIdx];
+      const others = [pts[(tlIdx + 1) % 3], pts[(tlIdx + 2) % 3]];
+
+      const vA = { x: others[0].x - tl.x, y: others[0].y - tl.y };
+      const vB = { x: others[1].x - tl.x, y: others[1].y - tl.y };
+      const cross = vA.x * vB.y - vA.y * vB.x;
+
+      const tr = cross > 0 ? others[0] : others[1];
+      const bl = cross > 0 ? others[1] : others[0];
+      const br = { x: tr.x + bl.x - tl.x, y: tr.y + bl.y - tl.y };
+
+      const GRID = (this.novaCodec && this.novaCodec.size) || 25;
+      const gridCenters = [
+        { x: 3.5, y: 3.5 },
+        { x: GRID - 3.5, y: 3.5 },
+        { x: GRID - 3.5, y: GRID - 3.5 },
+        { x: 3.5, y: GRID - 3.5 }
+      ];
+      const imgCenters = [tl, tr, br, bl];
+      const M = RightTrapezoidDetector.getPerspectiveTransform(gridCenters, imgCenters);
+
+      for (let rot = 0; rot < 4; rot++) {
+        const sampleMat = new Uint8Array(GRID * GRID);
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            let effR = r, effC = c;
+            if (rot === 1) { effR = c; effC = GRID - 1 - r; }
+            else if (rot === 2) { effR = GRID - 1 - r; effC = GRID - 1 - c; }
+            else if (rot === 3) { effR = GRID - 1 - c; effC = r; }
+
+            const center = RightTrapezoidDetector.projectPoint(M, effC + 0.5, effR + 0.5);
+            const ix = Math.round(center.x);
+            const iy = Math.round(center.y);
+
+            let blackVotes = 0, sampleCount = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                const sx = ix + dx, sy = iy + dy;
+                if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
+                  blackVotes += binary[sy * width + sx];
+                  sampleCount++;
+                }
+              }
+            }
+            sampleMat[r * GRID + c] = (blackVotes > sampleCount / 2) ? 1 : 0;
+          }
+        }
+
+        try {
+          const url = this.novaCodec.decodeFromMatrix(sampleMat);
+          if (url) {
+            return {
+              url,
+              quad: [tl, tr, br, bl]
+            };
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    // --- DETECTOR PRINCIPAL A 60 FPS ---
     detect(imageData) {
       const width = imageData.width;
       const height = imageData.height;
@@ -174,8 +427,8 @@
         gray[j] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
       }
 
-      // 2. Integral image para binarización adaptativa de alto rendimiento
-      const blockSize = Math.max(15, Math.floor(width / 32)) | 1;
+      // 2. Integral image con bloque adaptativo generoso (no ahueca módulos grandes)
+      const blockSize = Math.max(35, Math.floor(width / 8)) | 1;
       const halfBlock = Math.floor(blockSize / 2);
       const cConstant = 6;
 
@@ -206,130 +459,82 @@
                       - integral[y1 * (width + 1) + x0]
                       + integral[y0 * (width + 1) + x0];
 
-            const isBright = (gray[rowOffset + x] * count >= sum * (100 + cConstant) / 100);
-            binary[rowOffset + x] = invert ? (isBright ? 0 : 1) : (isBright ? 1 : 0);
+            const isDark = (gray[rowOffset + x] * count <= sum * (100 - cConstant) / 100);
+            binary[rowOffset + x] = invert ? (isDark ? 0 : 1) : (isDark ? 1 : 0);
           }
         }
 
-        const res = this._detectFromBinary(binary, gray, width, height);
-        if (res) return res;
-      }
+        // --- RUTA 1: Trapecio Rectángulo por contornos ---
+        const contours = this._findContours(binary, width, height, 80);
+        contours.sort((a, b) => b.length - a.length);
 
-      return null;
-    }
-
-    _detectFromBinary(binary, gray, width, height) {
-      const visited = new Uint8Array(width * height);
-      const minArea = (width * height) * 0.03;
-      const maxArea = (width * height) * 0.95;
-
-      for (let y = 10; y < height - 10; y += 4) {
-        for (let x = 10; x < width - 10; x += 4) {
-          const idx = y * width + x;
-          if (binary[idx] === 1 && visited[idx] === 0) {
-            let minX = x, maxX = x, minY = y, maxY = y;
-            let count = 0;
-            const queue = [x, y];
-            visited[idx] = 1;
-            const borderPoints = [];
-
-            while (queue.length > 0 && count < 8000) {
-              const qy = queue.pop();
-              const qx = queue.pop();
-              count++;
-
-              if (qx < minX) minX = qx;
-              if (qx > maxX) maxX = qx;
-              if (qy < minY) minY = qy;
-              if (qy > maxY) maxY = qy;
-
-              const neighbors = [
-                [qx + 1, qy], [qx - 1, qy], [qx, qy + 1], [qx, qy - 1]
-              ];
-
-              let isBorder = false;
-              for (const [nx, ny] of neighbors) {
-                if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
-                  const nIdx = ny * width + nx;
-                  if (binary[nIdx] === 0) {
-                    isBorder = true;
-                  } else if (visited[nIdx] === 0) {
-                    visited[nIdx] = 1;
-                    queue.push(nx, ny);
-                  }
-                }
-              }
-              if (isBorder && borderPoints.length < 500) {
-                borderPoints.push({ x: qx, y: qy });
+        for (const cnt of contours) {
+          for (const epsRatio of [0.035, 0.045, 0.025]) {
+            const poly = this._approxClosedPolygon(cnt, epsRatio);
+            if (poly.length === 4 && this._isConvex(poly)) {
+              const ordered = this._orderRightTrapezoid(poly);
+              const urlTR = this._sampleAndDecode(binary, gray, width, height, ordered);
+              if (urlTR) {
+                return { url: urlTR, quad: ordered };
               }
             }
+          }
+        }
 
-            const boxW = maxX - minX;
-            const boxH = maxY - minY;
-            const area = boxW * boxH;
-
-            if (area >= minArea && area <= maxArea && borderPoints.length >= 20) {
-              const quad = this._findQuadrilateral(borderPoints, minX, maxX, minY, maxY);
-              if (quad) {
-                const ordered = this._orderRightTrapezoid(quad);
-                const topLen = Math.hypot(ordered[1].x - ordered[0].x, ordered[1].y - ordered[0].y);
-                const botLen = Math.hypot(ordered[2].x - ordered[3].x, ordered[2].y - ordered[3].y);
-
-                if (botLen > 0 && (topLen / botLen) >= 0.38 && (topLen / botLen) <= 0.88) {
-                  const url = this._sampleAndDecode(binary, gray, width, height, ordered);
-                  if (url) {
-                    return { url, quad: ordered };
-                  }
+        // --- RUTA 2: Cuadrado Propietario por finders 1:1:3:1:1 ---
+        if (this.novaCodec) {
+          const centers = this._findFinderPatterns(binary, width, height);
+          if (centers.length >= 3) {
+            for (let i = 0; i < centers.length; i++) {
+              for (let j = i + 1; j < centers.length; j++) {
+                for (let k = j + 1; k < centers.length; k++) {
+                  const resSq = this._tryDecodeSquareTrio(centers[i], centers[j], centers[k], binary, width, height);
+                  if (resSq) return resSq;
                 }
               }
             }
           }
         }
       }
+
       return null;
     }
 
-    _findQuadrilateral(points, minX, maxX, minY, maxY) {
-      let tl = points[0], tr = points[0], br = points[0], bl = points[0];
-      let minTL = Infinity, minTR = Infinity, minBR = Infinity, minBL = Infinity;
-
-      for (const p of points) {
-        const dTL = Math.hypot(p.x - minX, p.y - minY);
-        if (dTL < minTL) { minTL = dTL; tl = p; }
-
-        const dTR = Math.hypot(p.x - maxX, p.y - minY);
-        if (dTR < minTR) { minTR = dTR; tr = p; }
-
-        const dBR = Math.hypot(p.x - maxX, p.y - maxY);
-        if (dBR < minBR) { minBR = dBR; br = p; }
-
-        const dBL = Math.hypot(p.x - minX, p.y - maxY);
-        if (dBL < minBL) { minBL = dBL; bl = p; }
+    _isConvex(pts) {
+      if (pts.length < 3) return false;
+      let prevSign = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % pts.length];
+        const p3 = pts[(i + 2) % pts.length];
+        const cross = (p2.x - p1.x) * (p3.y - p2.y) - (p2.y - p1.y) * (p3.x - p2.x);
+        if (Math.abs(cross) > 1e-4) {
+          const sign = cross > 0 ? 1 : -1;
+          if (prevSign === 0) prevSign = sign;
+          else if (prevSign !== sign) return false;
+        }
       }
-
-      return [tl, tr, br, bl];
+      return true;
     }
 
     _sampleAndDecode(binary, gray, width, height, ordered) {
-      // Espacio canónico: trapecio rectángulo con módulos cuadrados
       const CELL_CAN = 16;
       const W_TOP_CAN = W_TOP * CELL_CAN;
       const W_BOT_CAN = W_BOT * CELL_CAN;
       const H_CAN = ROWS * CELL_CAN;
 
       const destCorners = [
-        { x: 0, y: 0 },                       // TL (90°)
-        { x: W_TOP_CAN, y: 0 },               // TR
-        { x: W_BOT_CAN, y: H_CAN },           // BR
-        { x: 0, y: H_CAN }                    // BL (90°)
+        { x: 0, y: 0 },
+        { x: W_TOP_CAN, y: 0 },
+        { x: W_BOT_CAN, y: H_CAN },
+        { x: 0, y: H_CAN }
       ];
 
-      // Mapear de canónico -> imagen
       const M = RightTrapezoidDetector.getPerspectiveTransform(destCorners, ordered);
       const sampleMat = {};
 
       for (let r = 0; r < ROWS; r++) {
-        const w_r = this.codec.rowWidths[r];
+        const w_r = this.rtc.rowWidths[r];
         for (let c = 0; c < w_r; c++) {
           const canX = (c + 0.5) * CELL_CAN;
           const canY = (r + 0.5) * CELL_CAN;
@@ -339,13 +544,10 @@
           const py = Math.round(p.y);
 
           if (px >= 0 && px < width && py >= 0 && py < height) {
-            // Muestrear 3x3 patch en binario
-            let sumBin = 0;
-            let countPatch = 0;
+            let sumBin = 0, countPatch = 0;
             for (let dy = -1; dy <= 1; dy++) {
               for (let dx = -1; dx <= 1; dx++) {
-                const sx = px + dx;
-                const sy = py + dy;
+                const sx = px + dx, sy = py + dy;
                 if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
                   sumBin += binary[sy * width + sx];
                   countPatch++;
@@ -360,7 +562,7 @@
       }
 
       try {
-        return this.codec.decodeFromMatrix(sampleMat);
+        return this.rtc.decodeFromMatrix(sampleMat);
       } catch (e) {
         return "";
       }

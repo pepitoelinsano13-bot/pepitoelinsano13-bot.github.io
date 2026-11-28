@@ -188,6 +188,11 @@
     0x08: "https://instagram.com/",
     0x09: "https://twitter.com/",
     0x0A: "https://youtube.com/watch?v=",
+    0x0B: "https://pepitoelinsano13-bot.github.io/landrover-repuestos/index.html?part=",
+    0x0C: "https://pepitoelinsano13-bot.github.io/landrover-repuestos/",
+    0x0D: "https://pepitoelinsano13-bot.github.io/novacode/",
+    0x0E: "https://pepitoelinsano13-bot.github.io/",
+    0x0F: "part=",
   };
   const REV_PREFIXES = {};
   for (const [k, v] of Object.entries(URL_PREFIXES)) {

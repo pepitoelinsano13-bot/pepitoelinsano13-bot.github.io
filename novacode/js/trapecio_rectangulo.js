@@ -508,9 +508,8 @@
     canvas.height = canvasH;
     const ctx = canvas.getContext('2d');
 
-    // Fondo blanco puro
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvasW, canvasH);
+    // Limpiar canvas
+    ctx.clearRect(0, 0, canvasW, canvasH);
 
     const xLeft = margin * cellSize;
     const yTop = margin * cellSize;
@@ -518,17 +517,17 @@
     const xTopRight = (margin + rtc.wTop) * cellSize;
     const xBotRight = (margin + rtc.wBot) * cellSize;
 
-    // 1. Marco exterior geométrico del trapecio rectángulo (línea negra limpia)
-    ctx.strokeStyle = "#000000";
-    ctx.lineWidth = Math.max(2, Math.floor(cellSize / 5));
-    ctx.lineJoin = "miter";
+    // 1. Rellenar de blanco únicamente la silueta del trapecio rectángulo
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(xLeft, yTop);
     ctx.lineTo(xTopRight, yTop);
     ctx.lineTo(xBotRight, yBot);
     ctx.lineTo(xLeft, yBot);
     ctx.closePath();
-    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.clip(); // Cortar al polígono del trapecio
 
     // 2. Módulos: cuadrados negros (#000000) o blancos (#ffffff)
     for (let r = 0; r < rtc.rows; r++) {
@@ -542,8 +541,18 @@
         ctx.fillRect(x, y, cellSize, cellSize);
       }
     }
+    ctx.restore();
 
-    // Volver a trazar el contorno exterior nítido
+    // 3. Marco exterior nítido del trapecio rectángulo (línea negra definida)
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = Math.max(3, Math.floor(cellSize / 4));
+    ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(xLeft, yTop);
+    ctx.lineTo(xTopRight, yTop);
+    ctx.lineTo(xBotRight, yBot);
+    ctx.lineTo(xLeft, yBot);
+    ctx.closePath();
     ctx.stroke();
 
     return canvas;
