@@ -1,26 +1,32 @@
 /**
- * TrapeCode (NovaTrapezoid) - Core JavaScript Codec & Visual Generator
- * Código óptico propietario en forma de Trapecio Isósceles con emblema central Land Rover.
+ * TrapecioRectanguloCode (RightTrapezoidCode) - Core JavaScript Codec & Visual Generator
+ * 
+ * Código óptico propietario en forma de Trapecio Rectángulo.
+ * Formado exclusivamente por cuadrados negros y blancos de alto contraste.
+ * Dos ángulos rectos (90°) en el lateral izquierdo, base superior corta, base inferior larga y diagonal derecha.
+ * Sin efectos metálicos, biseles ni cromados: estrictamente geométrico, limpio y legible.
  */
 
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();
   } else {
-    root.TrapeCode = factory();
+    root.RightTrapezoidCode = factory();
+    root.TrapeCode = root.RightTrapezoidCode;
   }
 })(typeof self !== 'undefined' ? self : this, function () {
 
   // ===========================================================================
-  // 1. REED-SOLOMON GF(2^8) & URL COMPRESSION
+  // 1. PARÁMETROS GEOMÉTRICOS Y REED-SOLOMON GF(2^8)
   // ===========================================================================
-  const GRID_SIZE = 25;
-  const FINDER_SIZE = 5;
-  const ECC_SYMBOLS = 14;
-  const DATA_CAPACITY_BYTES = 36;
-  const TOTAL_CODEWORDS = DATA_CAPACITY_BYTES + ECC_SYMBOLS; // 50 bytes
+  const ROWS = 23;
+  const W_TOP = 15;
+  const W_BOT = 26;
+  const ECC_SYMBOLS = 10;
+  const DATA_CAPACITY_BYTES = 24;
+  const TOTAL_CODEWORDS = DATA_CAPACITY_BYTES + ECC_SYMBOLS; // 34 bytes = 272 bits
 
-  const PRIM_POLY = 0x11D;
+  const PRIM_POLY = 0x11D; // 285
   const EXP_TABLE = new Uint8Array(512);
   const LOG_TABLE = new Uint8Array(256);
 
@@ -98,6 +104,7 @@
       synd[i] = gfPolyEval(msg, EXP_TABLE[i]);
       if (synd[i] !== 0) hasErrors = true;
     }
+
     if (!hasErrors) {
       return { data: msg.slice(0, msg.length - nsym), success: true };
     }
@@ -172,7 +179,9 @@
     return { data: msg.slice(0, msg.length - nsym), success: true };
   }
 
-  // Prefijos y TLDs
+  // ===========================================================================
+  // 2. COMPRESIÓN Y DESCOMPRESIÓN DE URLS
+  // ===========================================================================
   const URL_PREFIXES = {
     0x01: "https://",
     0x02: "https://www.",
@@ -215,8 +224,8 @@
     let prefixByte = 0x00;
     let remainder = url;
 
-    const sortedPfx = Object.keys(REV_PREFIXES).sort((a, b) => b.length - a.length);
-    for (const pfx of sortedPfx) {
+    const sortedPrefixes = Object.keys(REV_PREFIXES).sort((a, b) => b.length - a.length);
+    for (const pfx of sortedPrefixes) {
       if (url.startsWith(pfx)) {
         prefixByte = REV_PREFIXES[pfx];
         remainder = url.slice(pfx.length);
@@ -225,27 +234,30 @@
     }
 
     const out = [prefixByte];
-    const slashIdx = remainder.indexOf("/");
-    const domain = slashIdx !== -1 ? remainder.slice(0, slashIdx) : remainder;
-    const path = slashIdx !== -1 ? remainder.slice(slashIdx) : "";
+    const slashIdx = remainder.indexOf('/');
+    let domain = slashIdx !== -1 ? remainder.slice(0, slashIdx) : remainder;
+    let path = slashIdx !== -1 ? remainder.slice(slashIdx) : "";
 
     let tldFound = false;
-    const sortedTld = Object.keys(REV_TLDS).sort((a, b) => b.length - a.length);
-    for (const tld of sortedTld) {
+    const sortedTlds = Object.keys(REV_TLDS).sort((a, b) => b.length - a.length);
+    for (const tld of sortedTlds) {
       if (domain.endsWith(tld)) {
         const domPrefix = domain.slice(0, -tld.length);
-        for (let i = 0; i < domPrefix.length; i++) out.push(domPrefix.charCodeAt(i));
+        for (let i = 0; i < domPrefix.length; i++) out.push(domain.charCodeAt(i));
         out.push(REV_TLDS[tld]);
         tldFound = true;
         break;
       }
     }
+
     if (!tldFound) {
       for (let i = 0; i < domain.length; i++) out.push(domain.charCodeAt(i));
     }
+
     if (path) {
       for (let i = 0; i < path.length; i++) out.push(path.charCodeAt(i));
     }
+
     return new Uint8Array(out);
   }
 
@@ -257,97 +269,137 @@
 
     for (let i = 1; i < rawBytes.length; i++) {
       const b = rawBytes[i];
-      if (URL_TLDS[b]) res += URL_TLDS[b];
-      else res += String.fromCharCode(b);
+      if (URL_TLDS[b]) {
+        res += URL_TLDS[b];
+      } else {
+        res += String.fromCharCode(b);
+      }
     }
     return res;
   }
 
   // ===========================================================================
-  // 2. MATRIZ Y DISTRIBUCIÓN TRAPEZOIDAL
+  // 3. MODELO DE MATRIZ DEL TRAPECIO RECTÁNGULO
   // ===========================================================================
-  class TrapeMatrix {
-    constructor(size = GRID_SIZE) {
-      this.size = size;
-      this.matrix = new Uint8Array(size * size);
-      this.reserved = new Uint8Array(size * size);
-    }
+  class RightTrapezoidMatrix {
+    constructor(rows = ROWS, wTop = W_TOP, wBot = W_BOT) {
+      this.rows = rows;
+      this.wTop = wTop;
+      this.wBot = wBot;
 
-    _isCenterBadge(r, c) {
-      const norm_r = (r - 12.0) / 3.4;
-      const norm_c = (c - 12.0) / 4.6;
-      return (norm_r * norm_r + norm_c * norm_c) <= 1.0;
-    }
-
-    _isFinderCorner(r, c) {
-      const n = this.size;
-      const s = FINDER_SIZE;
-      return (
-        (r < s && c < s) ||
-        (r < s && c >= n - s) ||
-        (r >= n - s && c < s) ||
-        (r >= n - s && c >= n - s)
-      );
-    }
-
-    _placeRadarAnchor(top, left) {
-      const s = FINDER_SIZE;
-      const n = this.size;
-      for (let r = 0; r < s; r++) {
-        for (let c = 0; c < s; c++) {
-          const idx = (top + r) * n + (left + c);
-          this.reserved[idx] = 1;
-          if (r === 0 || r === s - 1 || c === 0 || c === s - 1 || (r === 2 && c === 2)) {
-            this.matrix[idx] = 1;
-          } else {
-            this.matrix[idx] = 0;
-          }
-        }
+      this.rowWidths = [];
+      for (let r = 0; r < rows; r++) {
+        const w_r = wTop + Math.floor((r + 1) / 2);
+        this.rowWidths.push(w_r);
       }
+
+      this.totalModules = this.rowWidths.reduce((a, b) => a + b, 0);
+      this.matrix = {};
+      this.reserved = {};
+      this._buildLayout();
+    }
+
+    _key(r, c) {
+      return `${r},${c}`;
     }
 
     _buildLayout() {
-      this.matrix.fill(0);
-      this.reserved.fill(0);
-      const n = this.size;
-      const s = FINDER_SIZE;
+      this.matrix = {};
+      this.reserved = {};
 
-      this._placeRadarAnchor(0, 0);
-      this._placeRadarAnchor(0, n - s);
-      this._placeRadarAnchor(n - s, 0);
-      this._placeRadarAnchor(n - s, n - s);
-
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          if (this._isCenterBadge(r, c)) {
-            this.reserved[r * n + c] = 1;
-          }
+      for (let r = 0; r < this.rows; r++) {
+        const w_r = this.rowWidths[r];
+        for (let c = 0; c < w_r; c++) {
+          this.matrix[this._key(r, c)] = 0;
+          this.reserved[this._key(r, c)] = false;
         }
       }
 
-      // Timing tracks
-      for (let i = s; i < n - s; i++) {
-        const val = (i % 2 === 0) ? 1 : 0;
-        const topRow = s * n + i;
-        const botRow = (n - s - 1) * n + i;
-        if (!this.reserved[topRow]) { this.matrix[topRow] = val; this.reserved[topRow] = 1; }
-        if (!this.reserved[botRow]) { this.matrix[botRow] = val; this.reserved[botRow] = 1; }
+      // 1. Borde sólido vertical en x = 0 (Pared izquierda de 90°)
+      for (let r = 0; r < this.rows; r++) {
+        this.matrix[this._key(r, 0)] = 1;
+        this.reserved[this._key(r, 0)] = true;
+      }
+
+      // 2. Borde sólido horizontal en la base inferior (Base inferior de 90°)
+      const botW = this.rowWidths[this.rows - 1];
+      for (let c = 0; c < botW; c++) {
+        this.matrix[this._key(this.rows - 1, c)] = 1;
+        this.reserved[this._key(this.rows - 1, c)] = true;
+      }
+
+      // 3. Diana Finder Cuadrada 5x5 en Top-Left (Esquina de 90°)
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 5; c++) {
+          this.reserved[this._key(r, c)] = true;
+          const dist = Math.max(Math.abs(r - 2), Math.abs(c - 2));
+          this.matrix[this._key(r, c)] = (dist === 2 || dist === 0) ? 1 : 0;
+        }
+      }
+
+      // 4. Diana Finder Cuadrada 5x5 en Bottom-Left (Esquina de 90°)
+      for (let dr = 0; dr < 5; dr++) {
+        const r = this.rows - 5 + dr;
+        for (let c = 0; c < 5; c++) {
+          this.reserved[this._key(r, c)] = true;
+          const dist = Math.max(Math.abs(dr - 2), Math.abs(c - 2));
+          this.matrix[this._key(r, c)] = (dist === 2 || dist === 0) ? 1 : 0;
+        }
+      }
+
+      // 5. Marcador angular en Top-Right (módulos finales de las primeras 4 filas)
+      for (let r = 0; r < 4; r++) {
+        const w_r = this.rowWidths[r];
+        for (let c = w_r - 4; c < w_r; c++) {
+          this.reserved[this._key(r, c)] = true;
+          this.matrix[this._key(r, c)] = ((r + c) % 2 === 0) ? 1 : 0;
+        }
+      }
+
+      // 6. Marcador angular en Bottom-Right (módulos finales de las últimas 4 filas)
+      for (let r = this.rows - 4; r < this.rows; r++) {
+        const w_r = this.rowWidths[r];
+        for (let c = w_r - 4; c < w_r; c++) {
+          this.reserved[this._key(r, c)] = true;
+          this.matrix[this._key(r, c)] = ((r + c) % 2 === 0) ? 1 : 0;
+        }
+      }
+
+      // 7. Pistas de sincronización alternadas (timing tracks)
+      // Horizontal en fila 5
+      for (let c = 5; c < this.rowWidths[5] - 4; c++) {
+        this.matrix[this._key(5, c)] = (c % 2 === 0) ? 1 : 0;
+        this.reserved[this._key(5, c)] = true;
+      }
+
+      // Vertical en columna 5
+      for (let r = 5; r < this.rows - 5; r++) {
+        this.matrix[this._key(r, 5)] = (r % 2 === 0) ? 1 : 0;
+        this.reserved[this._key(r, 5)] = true;
       }
     }
 
     _getDataCoords() {
       const coords = [];
-      const n = this.size;
-      let c = n - 1;
+      let c = this.wBot - 1;
       let up = true;
+
       while (c >= 0) {
-        const rows = up ? Array.from({length: n}, (_, i) => n - 1 - i) : Array.from({length: n}, (_, i) => i);
-        for (const r of rows) {
-          for (const colOffset of [0, -1]) {
-            const currC = c + colOffset;
-            if (currC >= 0 && currC < n) {
-              const idx = r * n + currC;
-              if (!this.reserved[idx]) coords.push([r, currC]);
+        const rowsRange = [];
+        if (up) {
+          for (let r = this.rows - 1; r >= 0; r--) rowsRange.push(r);
+        } else {
+          for (let r = 0; r < this.rows; r++) rowsRange.push(r);
+        }
+
+        for (const r of rowsRange) {
+          for (const colOff of [0, -1]) {
+            const currC = c + colOff;
+            if (currC >= 0 && currC < this.rowWidths[r]) {
+              const k = this._key(r, currC);
+              if (!this.reserved[k]) {
+                coords.push({ r, c: currC });
+              }
             }
           }
         }
@@ -376,6 +428,7 @@
       }
 
       const fullCodewords = rsEncode(payload, ECC_SYMBOLS);
+
       const dataBits = [];
       for (let i = 0; i < fullCodewords.length; i++) {
         const b = fullCodewords[i];
@@ -385,250 +438,128 @@
       }
 
       const coords = this._getDataCoords();
-      const n = this.size;
-      for (let idx = 0; idx < coords.length; idx++) {
-        const [r, c] = coords[idx];
-        if (idx < dataBits.length) {
+      for (let i = 0; i < coords.length; i++) {
+        const { r, c } = coords[i];
+        if (i < dataBits.length) {
           const mask = ((r + c) % 2 === 0) ? 1 : 0;
-          this.matrix[r * n + c] = dataBits[idx] ^ mask;
+          this.matrix[this._key(r, c)] = dataBits[i] ^ mask;
         } else {
-          this.matrix[r * n + c] = 0;
+          this.matrix[this._key(r, c)] = 0;
         }
       }
-      return new Uint8Array(this.matrix);
+
+      return Object.assign({}, this.matrix);
     }
 
-    decodeFromMatrix(rawMat) {
+    decodeFromMatrix(matrixDict) {
       this._buildLayout();
       const coords = this._getDataCoords();
       const totalBits = TOTAL_CODEWORDS * 8;
-      const n = this.size;
 
       const bits = [];
-      for (let idx = 0; idx < totalBits; idx++) {
-        const [r, c] = coords[idx];
-        const val = rawMat[r * n + c];
+      for (let i = 0; i < totalBits; i++) {
+        if (i >= coords.length) break;
+        const { r, c } = coords[i];
+        const val = (matrixDict[this._key(r, c)] !== undefined) ? matrixDict[this._key(r, c)] : (matrixDict[`${r},${c}`] || 0);
         const mask = ((r + c) % 2 === 0) ? 1 : 0;
         bits.push(val ^ mask);
       }
 
       const codewords = new Uint8Array(TOTAL_CODEWORDS);
       for (let i = 0; i < TOTAL_CODEWORDS; i++) {
-        let b = 0;
+        let byteVal = 0;
         for (let j = 0; j < 8; j++) {
-          b = (b << 1) | bits[i * 8 + j];
+          byteVal = (byteVal << 1) | (bits[i * 8 + j] || 0);
         }
-        codewords[i] = b;
+        codewords[i] = byteVal;
       }
 
-      const res = rsDecode(codewords, ECC_SYMBOLS);
-      if (!res.success) return "";
-      const length = res.data[0];
-      if (length <= 0 || length > DATA_CAPACITY_BYTES - 1) return "";
-      const comp = res.data.slice(1, 1 + length);
-      return decompressUrl(comp);
+      try {
+        const decoded = rsDecode(codewords, ECC_SYMBOLS);
+        if (!decoded.success) return "";
+        const dataBytes = decoded.data;
+        const length = dataBytes[0];
+        if (length <= 0 || length > DATA_CAPACITY_BYTES - 1) return "";
+        const compressed = dataBytes.slice(1, 1 + length);
+        return decompressUrl(compressed);
+      } catch (e) {
+        return "";
+      }
     }
   }
 
   // ===========================================================================
-  // 3. GENERADOR VISUAL EN CANVAS Y SVG
+  // 4. GENERADOR VISUAL EN CANVAS: CUADRADOS BLANCOS Y NEGROS
   // ===========================================================================
   function renderToCanvas(url, canvas, options = {}) {
-    const {
-      scale = 2,
-      isPrint = false,
-      title = "LAND ROVER",
-      subtitle = "GENUINE PARTS"
-    } = options;
+    const cellSize = options.cellSize || 14;
+    const margin = options.margin !== undefined ? options.margin : 3;
 
-    const tc = new TrapeMatrix();
-    const flatMat = tc.encode(url);
-    const n = GRID_SIZE;
+    const rtc = new RightTrapezoidMatrix();
+    const matrix = rtc.encode(url);
 
-    const W_CAN = 360;
-    const H_CAN = 320;
-    const TL = [90.0, 32.0];
-    const TR = [270.0, 32.0];
-    const BR = [330.0, 288.0];
-    const BL = [30.0, 288.0];
+    const wMax = rtc.wBot;
+    const hRows = rtc.rows;
 
-    canvas.width = W_CAN * scale;
-    canvas.height = H_CAN * scale;
+    const canvasW = (wMax + 2 * margin) * cellSize;
+    const canvasH = (hRows + 2 * margin) * cellSize;
+
+    canvas.width = canvasW;
+    canvas.height = canvasH;
     const ctx = canvas.getContext('2d');
 
-    const sTL = [TL[0] * scale, TL[1] * scale];
-    const sTR = [TR[0] * scale, TR[1] * scale];
-    const sBR = [BR[0] * scale, BR[1] * scale];
-    const sBL = [BL[0] * scale, BL[1] * scale];
+    // Fondo blanco puro
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasW, canvasH);
 
-    // Fondo
-    ctx.fillStyle = isPrint ? '#ffffff' : '#0b110e';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const xLeft = margin * cellSize;
+    const yTop = margin * cellSize;
+    const yBot = (margin + hRows) * cellSize;
+    const xTopRight = (margin + rtc.wTop) * cellSize;
+    const xBotRight = (margin + rtc.wBot) * cellSize;
 
-    function offsetTrap(d) {
-      return [
-        [sTL[0] - d, sTL[1] - d],
-        [sTR[0] + d, sTR[1] - d],
-        [sBR[0] + d * 1.2, sBR[1] + d],
-        [sBL[0] - d * 1.2, sBL[1] + d]
-      ];
-    }
+    // 1. Marco exterior geométrico del trapecio rectángulo (línea negra limpia)
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = Math.max(2, Math.floor(cellSize / 5));
+    ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(xLeft, yTop);
+    ctx.lineTo(xTopRight, yTop);
+    ctx.lineTo(xBotRight, yBot);
+    ctx.lineTo(xLeft, yBot);
+    ctx.closePath();
+    ctx.stroke();
 
-    function drawPoly(pts, fill, stroke, strokeW) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath();
-      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = strokeW; ctx.stroke(); }
-    }
+    // 2. Módulos: cuadrados negros (#000000) o blancos (#ffffff)
+    for (let r = 0; r < rtc.rows; r++) {
+      const w_r = rtc.rowWidths[r];
+      for (let c = 0; c < w_r; c++) {
+        const x = (margin + c) * cellSize;
+        const y = (margin + r) * cellSize;
+        const val = matrix[`${r},${c}`] || 0;
 
-    if (!isPrint) {
-      // Placa de metal exterior biselada
-      drawPoly(offsetTrap(18 * scale), '#15221b', '#52b788', 2.5 * scale);
-      drawPoly(offsetTrap(6 * scale), '#0a0f0d', 'rgba(0, 242, 254, 0.8)', 1.5 * scale);
-
-      // Tornillos esquineros con hendidura
-      const boltR = 5 * scale;
-      const bolts = [
-        [sTL[0] - 11 * scale, sTL[1] - 9 * scale],
-        [sTR[0] + 11 * scale, sTR[1] - 9 * scale],
-        [sBR[0] + 13 * scale, sBR[1] + 9 * scale],
-        [sBL[0] - 13 * scale, sBL[1] + 9 * scale]
-      ];
-      for (const [bx, by] of bolts) {
-        ctx.beginPath();
-        ctx.arc(bx, by, boltR, 0, Math.PI * 2);
-        ctx.fillStyle = '#1e2d26';
-        ctx.fill();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1 * scale;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(bx - boltR / 2, by);
-        ctx.lineTo(bx + boltR / 2, by);
-        ctx.stroke();
-      }
-    } else {
-      drawPoly(offsetTrap(14 * scale), '#ffffff', '#000000', 3 * scale);
-      drawPoly(offsetTrap(5 * scale), '#ffffff', '#000000', 1.5 * scale);
-    }
-
-    function gridToXY(r, c) {
-      const u = c / (n - 1);
-      const v = r / (n - 1);
-      const x = (1 - u) * (1 - v) * sTL[0] + u * (1 - v) * sTR[0] + u * v * sBR[0] + (1 - u) * v * sBL[0];
-      const y = (1 - u) * (1 - v) * sTL[1] + u * (1 - v) * sTR[1] + u * v * sBR[1] + (1 - u) * v * sBL[1];
-      return [x, y];
-    }
-
-    // Dibujar perlas de datos
-    const dotColor = isPrint ? '#000000' : '#52b788';
-    const dotStroke = isPrint ? '#000000' : '#00f2fe';
-
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        if (tc._isFinderCorner(r, c) || tc._isCenterBadge(r, c)) continue;
-        const val = flatMat[r * n + c];
-        const [x, y] = gridToXY(r, c);
-
-        const v = r / (n - 1);
-        const x0 = (1 - v) * sTL[0] + v * sBL[0];
-        const x1 = (1 - v) * sTR[0] + v * sBR[0];
-        const cellW = (x1 - x0) / (n - 1);
-        const rad = cellW * 0.40;
-
-        if (val === 1) {
-          ctx.beginPath();
-          ctx.arc(x, y, rad, 0, Math.PI * 2);
-          ctx.fillStyle = dotColor;
-          ctx.fill();
-          ctx.strokeStyle = dotStroke;
-          ctx.lineWidth = Math.max(1, 0.5 * scale);
-          ctx.stroke();
-        } else if (!isPrint) {
-          ctx.beginPath();
-          ctx.arc(x, y, Math.max(1, 0.8 * scale), 0, Math.PI * 2);
-          ctx.fillStyle = '#111a15';
-          ctx.fill();
-        }
+        ctx.fillStyle = (val === 1) ? "#000000" : "#ffffff";
+        ctx.fillRect(x, y, cellSize, cellSize);
       }
     }
 
-    // Dianas de las 4 esquinas
-    function drawCornerAnchor(centerR, centerC) {
-      const [ax, ay] = gridToXY(centerR, centerC);
-      const ar = 14 * scale;
-      const ir = 8.5 * scale;
-      const cr = 4 * scale;
-
-      ctx.beginPath();
-      ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-      ctx.fillStyle = isPrint ? '#000000' : '#52b788';
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(ax, ay, ir, 0, Math.PI * 2);
-      ctx.fillStyle = isPrint ? '#ffffff' : '#0a0f0d';
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(ax, ay, cr, 0, Math.PI * 2);
-      ctx.fillStyle = isPrint ? '#000000' : '#00f2fe';
-      ctx.fill();
-    }
-
-    drawCornerAnchor(2, 2);
-    drawCornerAnchor(2, n - 3);
-    drawCornerAnchor(n - 3, 2);
-    drawCornerAnchor(n - 3, n - 3);
-
-    // Emblema Central Land Rover
-    const cx = (W_CAN / 2) * scale;
-    const cy = (H_CAN / 2 + 5) * scale;
-    const rx = 52 * scale;
-    const ry = 28 * scale;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#0f3d2e';
-    ctx.fill();
-    ctx.strokeStyle = '#e9c46a';
-    ctx.lineWidth = 2.5 * scale;
+    // Volver a trazar el contorno exterior nítido
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx - 3 * scale, ry - 3 * scale, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-    ctx.lineWidth = 1 * scale;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `bold ${Math.round(10 * scale)}px sans-serif`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(title, cx, cy - 4 * scale);
-
-    ctx.font = `bold ${Math.round(6 * scale)}px sans-serif`;
-    ctx.fillStyle = '#e9c46a';
-    ctx.fillText(subtitle, cx, cy + 9 * scale);
-    ctx.restore();
-  }
-
-  function generateDataURL(url, options = {}) {
-    const canvas = document.createElement('canvas');
-    renderToCanvas(url, canvas, options);
-    return canvas.toDataURL('image/png');
+    return canvas;
   }
 
   return {
-    GRID_SIZE,
-    TrapeMatrix,
+    ROWS,
+    W_TOP,
+    W_BOT,
+    ECC_SYMBOLS,
+    DATA_CAPACITY_BYTES,
+    TOTAL_CODEWORDS,
     compressUrl,
     decompressUrl,
+    RightTrapezoidMatrix,
     renderToCanvas,
-    generateDataURL
+    TrapeMatrix: RightTrapezoidMatrix
   };
 });

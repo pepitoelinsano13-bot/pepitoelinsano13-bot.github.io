@@ -47,11 +47,14 @@
         <video id="admin-video" playsinline muted autoplay></video>
         <canvas id="admin-canvas"></canvas>
 
-        <!-- Retícula de Apuntado Trapezoidal -->
-        <svg style="position: absolute; pointer-events: none; width: 200px; height: 180px; filter: drop-shadow(0 0 10px rgba(0,242,254,0.4));" viewBox="0 0 200 180">
-          <polygon points="50,15 150,15 185,165 15,165" fill="none" stroke="rgba(0, 242, 254, 0.85)" stroke-width="2.5" stroke-dasharray="8,5" />
-          <line x1="100" y1="8" x2="100" y2="22" stroke="#52b788" stroke-width="3" />
-          <circle cx="100" cy="90" r="14" fill="none" stroke="rgba(233,196,106,0.6)" stroke-width="1.5" stroke-dasharray="3,3" />
+        <!-- Retícula de Apuntado: Trapecio Rectángulo (2 ángulos de 90° a la izquierda) -->
+        <svg style="position: absolute; pointer-events: none; width: 210px; height: 180px; filter: drop-shadow(0 0 10px rgba(0,242,254,0.4));" viewBox="0 0 210 180">
+          <polygon points="25,15 125,15 185,165 25,165" fill="none" stroke="rgba(0, 242, 254, 0.9)" stroke-width="2.5" stroke-dasharray="8,5" />
+          <!-- Indicador ángulo recto 90° superior izquierdo -->
+          <path d="M 25,30 L 40,30 L 40,15" fill="none" stroke="#52b788" stroke-width="2" />
+          <!-- Indicador ángulo recto 90° inferior izquierdo -->
+          <path d="M 25,150 L 40,150 L 40,165" fill="none" stroke="#52b788" stroke-width="2" />
+          <circle cx="105" cy="90" r="14" fill="none" stroke="rgba(233,196,106,0.6)" stroke-width="1.5" stroke-dasharray="3,3" />
         </svg>
 
         <!-- Notificación Toast de Escaneo -->
@@ -581,8 +584,8 @@
             </div>
             <div style="font-size: 0.95rem; font-weight: 800;">${p.name}</div>
             <div style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;">${p.oem}</div>
-            <canvas id="batch-cv-${idx}" style="width: 180px; height: 160px;"></canvas>
-            <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">TrapeCode™ • Stock Taller Land Rover</div>
+            <canvas id="batch-cv-${idx}" style="width: 210px; height: 189px;"></canvas>
+            <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">Trapecio Rectángulo • Stock Taller Land Rover</div>
           `;
           batchPrintArea.appendChild(stickerDiv);
 
@@ -590,7 +593,7 @@
             const cv = document.getElementById(`batch-cv-${idx}`);
             if (cv) {
               const url = LRCatalog.getNovaCodeUrl(p);
-              TrapeCode.renderToCanvas(url, cv, { scale: 1.5, isPrint: true, title: "LAND ROVER", subtitle: p.oem });
+              TrapeCode.renderToCanvas(url, cv, { cellSize: 7, margin: 2 });
             }
           }, 50);
         });

@@ -1,21 +1,25 @@
 /**
- * TrapeCode Detector - Detector y Decodificador en Tiempo Real (JavaScript / Canvas)
- * Reconocimiento de contornos trapezoidales y homografía proyectiva a 60 FPS para celulares.
+ * TrapecioRectanguloDetector - Detector y Decodificador en Tiempo Real (JavaScript / Canvas)
+ * Reconocimiento de contornos trapezoidales rectángulos y homografía proyectiva a 60 FPS.
+ * Detecta exclusivamente trapecios rectángulos (dos ángulos de 90° en el lateral izquierdo).
  */
 
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('../core/trapecode.js'));
+    module.exports = factory(require('../core/trapecio_rectangulo.js'));
   } else {
-    root.TrapeDetector = factory(root.TrapeCode);
+    root.RightTrapezoidDetector = factory(root.RightTrapezoidCode || root.TrapeCode);
+    root.TrapeDetector = root.RightTrapezoidDetector;
   }
 })(typeof self !== 'undefined' ? self : this, function (TrapeCode) {
 
-  const GRID_SIZE = TrapeCode.GRID_SIZE;
+  const ROWS = TrapeCode.ROWS || 23;
+  const W_TOP = TrapeCode.W_TOP || 15;
+  const W_BOT = TrapeCode.W_BOT || 26;
 
-  class TrapeDetector {
+  class RightTrapezoidDetector {
     constructor() {
-      this.codec = new TrapeCode.TrapeMatrix(GRID_SIZE);
+      this.codec = new TrapeCode.RightTrapezoidMatrix(ROWS, W_TOP, W_BOT);
     }
 
     static getPerspectiveTransform(src, dst) {
@@ -68,8 +72,8 @@
       };
     }
 
-    _orderTrapezoid(pts) {
-      // Ordenar angularmente alrededor del centro
+    _orderRightTrapezoid(pts) {
+      // 1. Ordenar angularmente alrededor del centroide
       let cx = 0, cy = 0;
       for (let i = 0; i < 4; i++) { cx += pts[i].x; cy += pts[i].y; }
       cx /= 4; cy /= 4;
@@ -78,38 +82,80 @@
         return Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx);
       });
 
-      // Longitudes cíclicas L0=(0-1), L1=(1-2), L2=(2-3), L3=(3-0)
-      const L = [];
+      // 2. Calcular los 4 ángulos interiores mediante coseno
+      const cosAngles = [];
       for (let i = 0; i < 4; i++) {
-        const p1 = sorted[i];
-        const p2 = sorted[(i + 1) % 4];
-        L.push(Math.hypot(p2.x - p1.x, p2.y - p1.y));
+        const p = sorted[i];
+        const prevP = sorted[(i - 1 + 4) % 4];
+        const nextP = sorted[(i + 1) % 4];
+        const v1x = prevP.x - p.x, v1y = prevP.y - p.y;
+        const v2x = nextP.x - p.x, v2y = nextP.y - p.y;
+        const norm = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y);
+        const cosA = norm > 0 ? (v1x * v2x + v1y * v2y) / norm : 0;
+        cosAngles.push({ idx: i, cosAbs: Math.abs(cosA) });
       }
 
-      const diff02 = Math.abs(L[0] - L[2]);
-      const diff13 = Math.abs(L[1] - L[3]);
+      // Ordenar por cercanía a 90° (cos más cercano a 0)
+      cosAngles.sort((a, b) => a.cosAbs - b.cosAbs);
+      const idx1 = cosAngles[0].idx;
+      const idx2 = cosAngles[1].idx;
 
-      let TL, TR, BR, BL;
-      if (diff02 > diff13) {
-        if (L[0] < L[2]) {
-          TL = sorted[0]; TR = sorted[1]; BR = sorted[2]; BL = sorted[3];
-        } else {
-          TL = sorted[2]; TR = sorted[3]; BR = sorted[0]; BL = sorted[1];
+      // Si no son adyacentes cíclicamente, fallback por diferencias de bases
+      const diffIdx = Math.abs(idx1 - idx2);
+      if (diffIdx !== 1 && diffIdx !== 3) {
+        const L = [];
+        for (let i = 0; i < 4; i++) {
+          const p1 = sorted[i], p2 = sorted[(i + 1) % 4];
+          L.push(Math.hypot(p2.x - p1.x, p2.y - p1.y));
         }
+        let TL, TR, BR, BL;
+        if (Math.abs(L[0] - L[2]) > Math.abs(L[1] - L[3])) {
+          if (L[0] < L[2]) { TL = sorted[0]; TR = sorted[1]; BR = sorted[2]; BL = sorted[3]; }
+          else { TL = sorted[2]; TR = sorted[3]; BR = sorted[0]; BL = sorted[1]; }
+        } else {
+          if (L[1] < L[3]) { TL = sorted[1]; TR = sorted[2]; BR = sorted[3]; BL = sorted[0]; }
+          else { TL = sorted[3]; TR = sorted[0]; BR = sorted[1]; BL = sorted[2]; }
+        }
+        return [TL, TR, BR, BL];
+      }
+
+      // Los dos vértices de 90° son p_r1 y p_r2
+      const p_r1 = sorted[idx1];
+      const p_r2 = sorted[idx2];
+      const otherIndices = [0, 1, 2, 3].filter(i => i !== idx1 && i !== idx2);
+      const p_o1 = sorted[otherIndices[0]];
+      const p_o2 = sorted[otherIndices[1]];
+
+      // Conectar cada vértice de 90° a su respectivo extremo opuesto
+      const d1_1 = Math.hypot(p_r1.x - p_o1.x, p_r1.y - p_o1.y);
+      const d1_2 = Math.hypot(p_r1.x - p_o2.x, p_r1.y - p_o2.y);
+
+      let base1End, base2End;
+      if (d1_1 < d1_2) {
+        base1End = p_o1;
+        base2End = p_o2;
       } else {
-        if (L[1] < L[3]) {
-          TL = sorted[1]; TR = sorted[2]; BR = sorted[3]; BL = sorted[0];
-        } else {
-          TL = sorted[3]; TR = sorted[0]; BR = sorted[1]; BL = sorted[2];
-        }
+        base1End = p_o2;
+        base2End = p_o1;
       }
 
-      // Validar sentido horario con producto vectorial v_top x v_right
-      const vTop = { x: TR.x - TL.x, y: TR.y - TL.y };
-      const vRight = { x: BR.x - TR.x, y: BR.y - TR.y };
-      const cross = vTop.x * vRight.y - vTop.y * vRight.x;
+      const lenBase1 = Math.hypot(p_r1.x - base1End.x, p_r1.y - base1End.y);
+      const lenBase2 = Math.hypot(p_r2.x - base2End.x, p_r2.y - base2End.y);
+
+      let TL, TR, BL, BR;
+      if (lenBase1 < lenBase2) {
+        TL = p_r1; TR = base1End;
+        BL = p_r2; BR = base2End;
+      } else {
+        TL = p_r2; TR = base2End;
+        BL = p_r1; BR = base1End;
+      }
+
+      // Validar sentido horario
+      const vTopX = TR.x - TL.x, vTopY = TR.y - TL.y;
+      const vRightX = BR.x - TR.x, vRightY = BR.y - TR.y;
+      const cross = vTopX * vRightY - vTopY * vRightX;
       if (cross < 0) {
-        // Invertir par izquierdo y derecho
         [TL, TR] = [TR, TL];
         [BL, BR] = [BR, BL];
       }
@@ -128,7 +174,7 @@
         gray[j] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
       }
 
-      // 2. Integral image para binarización adaptativa ultrarrápida
+      // 2. Integral image para binarización adaptativa de alto rendimiento
       const blockSize = Math.max(15, Math.floor(width / 32)) | 1;
       const halfBlock = Math.floor(blockSize / 2);
       const cConstant = 6;
@@ -173,21 +219,18 @@
     }
 
     _detectFromBinary(binary, gray, width, height) {
-      // 3. Detección rápida de componentes conectados para encontrar el polígono trapezoidal
       const visited = new Uint8Array(width * height);
-      const minArea = (width * height) * 0.03; // Mínimo 3% de la pantalla
+      const minArea = (width * height) * 0.03;
       const maxArea = (width * height) * 0.95;
 
       for (let y = 10; y < height - 10; y += 4) {
         for (let x = 10; x < width - 10; x += 4) {
           const idx = y * width + x;
           if (binary[idx] === 1 && visited[idx] === 0) {
-            // Iniciar Flood Fill / Bounding Box de la mancha
             let minX = x, maxX = x, minY = y, maxY = y;
             let count = 0;
             const queue = [x, y];
             visited[idx] = 1;
-
             const borderPoints = [];
 
             while (queue.length > 0 && count < 8000) {
@@ -226,16 +269,14 @@
             const area = boxW * boxH;
 
             if (area >= minArea && area <= maxArea && borderPoints.length >= 20) {
-              // Ajustar cuadrilátero a los puntos extremos
               const quad = this._findQuadrilateral(borderPoints, minX, maxX, minY, maxY);
               if (quad) {
-                const ordered = this._orderTrapezoid(quad);
+                const ordered = this._orderRightTrapezoid(quad);
                 const topLen = Math.hypot(ordered[1].x - ordered[0].x, ordered[1].y - ordered[0].y);
                 const botLen = Math.hypot(ordered[2].x - ordered[3].x, ordered[2].y - ordered[3].y);
 
-                if (botLen > 0 && (topLen / botLen) >= 0.40 && (topLen / botLen) <= 0.88) {
-                  // Muestrear e intentar decodificar
-                  const url = this._sampleAndDecode(gray, width, height, ordered);
+                if (botLen > 0 && (topLen / botLen) >= 0.38 && (topLen / botLen) <= 0.88) {
+                  const url = this._sampleAndDecode(binary, gray, width, height, ordered);
                   if (url) {
                     return { url, quad: ordered };
                   }
@@ -249,9 +290,8 @@
     }
 
     _findQuadrilateral(points, minX, maxX, minY, maxY) {
-      // Encontrar las 4 esquinas extremas del contorno
       let tl = points[0], tr = points[0], br = points[0], bl = points[0];
-      let minTL = Infinity, minTR = Infinity, minBR = -Infinity, minBL = Infinity;
+      let minTL = Infinity, minTR = Infinity, minBR = Infinity, minBL = Infinity;
 
       for (const p of points) {
         const dTL = Math.hypot(p.x - minX, p.y - minY);
@@ -261,50 +301,60 @@
         if (dTR < minTR) { minTR = dTR; tr = p; }
 
         const dBR = Math.hypot(p.x - maxX, p.y - maxY);
-        if (dBR < minBL) { minBL = dBR; br = p; }
+        if (dBR < minBR) { minBR = dBR; br = p; }
 
         const dBL = Math.hypot(p.x - minX, p.y - maxY);
-        if (dBL < minTR) { minTR = dBL; bl = p; }
+        if (dBL < minBL) { minBL = dBL; bl = p; }
       }
 
       return [tl, tr, br, bl];
     }
 
-    _sampleAndDecode(gray, width, height, ordered) {
-      const W_CAN = 360;
-      const H_CAN = 320;
+    _sampleAndDecode(binary, gray, width, height, ordered) {
+      // Espacio canónico: trapecio rectángulo con módulos cuadrados
+      const CELL_CAN = 16;
+      const W_TOP_CAN = W_TOP * CELL_CAN;
+      const W_BOT_CAN = W_BOT * CELL_CAN;
+      const H_CAN = ROWS * CELL_CAN;
+
       const destCorners = [
-        { x: (90.0 - 18.0) * 2, y: (32.0 - 18.0) * 2 },
-        { x: (270.0 + 18.0) * 2, y: (32.0 - 18.0) * 2 },
-        { x: (330.0 + 18.0 * 1.2) * 2, y: (288.0 + 18.0) * 2 },
-        { x: (30.0 - 18.0 * 1.2) * 2, y: (288.0 + 18.0) * 2 }
+        { x: 0, y: 0 },                       // TL (90°)
+        { x: W_TOP_CAN, y: 0 },               // TR
+        { x: W_BOT_CAN, y: H_CAN },           // BR
+        { x: 0, y: H_CAN }                    // BL (90°)
       ];
 
-      const M = TrapeDetector.getPerspectiveTransform(destCorners, ordered);
-      const n = GRID_SIZE;
-      const scale = 2;
-      const sTL = [90.0 * scale, 32.0 * scale];
-      const sTR = [270.0 * scale, 32.0 * scale];
-      const sBR = [330.0 * scale, 288.0 * scale];
-      const sBL = [30.0 * scale, 288.0 * scale];
+      // Mapear de canónico -> imagen
+      const M = RightTrapezoidDetector.getPerspectiveTransform(destCorners, ordered);
+      const sampleMat = {};
 
-      const sampleMat = new Uint8Array(n * n);
+      for (let r = 0; r < ROWS; r++) {
+        const w_r = this.codec.rowWidths[r];
+        for (let c = 0; c < w_r; c++) {
+          const canX = (c + 0.5) * CELL_CAN;
+          const canY = (r + 0.5) * CELL_CAN;
 
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          const u = c / (n - 1);
-          const v = r / (n - 1);
-          const canX = (1 - u) * (1 - v) * sTL[0] + u * (1 - v) * sTR[0] + u * v * sBR[0] + (1 - u) * v * sBL[0];
-          const canY = (1 - u) * (1 - v) * sTL[1] + u * (1 - v) * sTR[1] + u * v * sBR[1] + (1 - u) * v * sBL[1];
-
-          const p = TrapeDetector.projectPoint(M, canX, canY);
+          const p = RightTrapezoidDetector.projectPoint(M, canX, canY);
           const px = Math.round(p.x);
           const py = Math.round(p.y);
 
           if (px >= 0 && px < width && py >= 0 && py < height) {
-            sampleMat[r * n + c] = gray[py * width + px] > 115 ? 1 : 0;
+            // Muestrear 3x3 patch en binario
+            let sumBin = 0;
+            let countPatch = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                const sx = px + dx;
+                const sy = py + dy;
+                if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
+                  sumBin += binary[sy * width + sx];
+                  countPatch++;
+                }
+              }
+            }
+            sampleMat[`${r},${c}`] = (sumBin > countPatch / 2) ? 1 : 0;
           } else {
-            sampleMat[r * n + c] = 0;
+            sampleMat[`${r},${c}`] = 0;
           }
         }
       }
@@ -317,5 +367,5 @@
     }
   }
 
-  return TrapeDetector;
+  return RightTrapezoidDetector;
 });

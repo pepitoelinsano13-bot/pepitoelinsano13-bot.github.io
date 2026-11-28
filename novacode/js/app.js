@@ -353,10 +353,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (style === 'trapezoid') {
         TrapeCode.renderToCanvas(url, previewCanvas, {
-          scale: 1.2,
-          isPrint: false,
-          title: "LAND ROVER",
-          subtitle: "GENUINE PARTS"
+          cellSize: 9,
+          margin: 2
         });
       } else {
         NovaGenerator.renderToCanvas(url, previewCanvas, {

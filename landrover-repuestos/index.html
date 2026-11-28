@@ -91,8 +91,8 @@
         </div>
         <div id="sticker-name" style="font-size: 0.95rem; font-weight: 800;"></div>
         <div id="sticker-oem" style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;"></div>
-        <canvas id="sticker-canvas" style="width: 220px; height: 195px; max-width: 100%;"></canvas>
-        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">TrapeCode™ • Escanear con Cámara</div>
+        <canvas id="sticker-canvas" style="width: 240px; height: 216px; max-width: 100%;"></canvas>
+        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">Trapecio Rectángulo • Escanear con Cámara</div>
       </div>
 
       <div style="display: flex; gap: 8px;">
@@ -223,10 +223,8 @@
 
         const scanUrl = LRCatalog.getNovaCodeUrl(p);
         TrapeCode.renderToCanvas(scanUrl, stickerCanvas, {
-          scale: 1.6,
-          isPrint: false,
-          title: "LAND ROVER",
-          subtitle: p.oem
+          cellSize: 8,
+          margin: 2
         });
 
         modal.classList.add('show');
