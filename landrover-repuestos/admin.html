@@ -47,9 +47,12 @@
         <video id="admin-video" playsinline muted autoplay></video>
         <canvas id="admin-canvas"></canvas>
 
-        <!-- Retícula de Apuntado -->
-        <div style="position: absolute; pointer-events: none; width: 160px; height: 160px; border: 2px dashed rgba(0, 242, 254, 0.75); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);">
-        </div>
+        <!-- Retícula de Apuntado Trapezoidal -->
+        <svg style="position: absolute; pointer-events: none; width: 200px; height: 180px; filter: drop-shadow(0 0 10px rgba(0,242,254,0.4));" viewBox="0 0 200 180">
+          <polygon points="50,15 150,15 185,165 15,165" fill="none" stroke="rgba(0, 242, 254, 0.85)" stroke-width="2.5" stroke-dasharray="8,5" />
+          <line x1="100" y1="8" x2="100" y2="22" stroke="#52b788" stroke-width="3" />
+          <circle cx="100" cy="90" r="14" fill="none" stroke="rgba(233,196,106,0.6)" stroke-width="1.5" stroke-dasharray="3,3" />
+        </svg>
 
         <!-- Notificación Toast de Escaneo -->
         <div id="scan-toast" class="mobile-scan-toast">
@@ -176,8 +179,8 @@
         </div>
         <div id="single-sticker-name" style="font-size: 0.95rem; font-weight: 800;"></div>
         <div id="single-sticker-oem" style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;"></div>
-        <canvas id="single-sticker-canvas" style="width: 170px; height: 170px;"></canvas>
-        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">Escanear con NovaCode Scanner</div>
+        <canvas id="single-sticker-canvas" style="width: 220px; height: 195px; max-width: 100%;"></canvas>
+        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">TrapeCode™ • Escanear con Cámara</div>
       </div>
 
       <div style="display: flex; gap: 8px;">
@@ -191,9 +194,8 @@
   <div id="batch-print-area" style="display: none;"></div>
 
   <!-- Scripts -->
-  <script src="js/codec.js"></script>
-  <script src="js/generator.js"></script>
-  <script src="js/detector.js"></script>
+  <script src="js/trapecode.js"></script>
+  <script src="js/trapecode-detector.js"></script>
   <script src="js/catalog.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -247,7 +249,7 @@
       const btnPrintSingleSticker = document.getElementById('btn-print-single-sticker');
       const btnDownloadSingleSticker = document.getElementById('btn-download-single-sticker');
 
-      const detector = new NovaDetector();
+      const detector = new TrapeDetector();
 
       // Audio sintetizado
       let audioCtx = null;
@@ -490,11 +492,10 @@
         singleStickerId.textContent = p.id;
 
         const url = LRCatalog.getNovaCodeUrl(p);
-        NovaGenerator.renderToCanvas(url, singleStickerCanvas, {
-          cellSize: 7,
-          margin: 2,
-          fgColor: '#000',
-          bgColor: '#fff'
+        TrapeCode.renderToCanvas(url, singleStickerCanvas, {
+          scale: 1.6,
+          title: "LAND ROVER",
+          subtitle: p.oem
         });
 
         modalSingleSticker.classList.add('show');
@@ -580,8 +581,8 @@
             </div>
             <div style="font-size: 0.95rem; font-weight: 800;">${p.name}</div>
             <div style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;">${p.oem}</div>
-            <canvas id="batch-cv-${idx}" style="width: 150px; height: 150px;"></canvas>
-            <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">NovaCode Scanner • Stock Taller</div>
+            <canvas id="batch-cv-${idx}" style="width: 180px; height: 160px;"></canvas>
+            <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">TrapeCode™ • Stock Taller Land Rover</div>
           `;
           batchPrintArea.appendChild(stickerDiv);
 
@@ -589,7 +590,7 @@
             const cv = document.getElementById(`batch-cv-${idx}`);
             if (cv) {
               const url = LRCatalog.getNovaCodeUrl(p);
-              NovaGenerator.renderToCanvas(url, cv, { cellSize: 6, margin: 2, fgColor: '#000', bgColor: '#fff' });
+              TrapeCode.renderToCanvas(url, cv, { scale: 1.5, isPrint: true, title: "LAND ROVER", subtitle: p.oem });
             }
           }, 50);
         });

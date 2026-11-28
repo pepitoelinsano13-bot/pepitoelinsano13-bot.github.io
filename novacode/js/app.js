@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const detector = new NovaDetector();
+  const trapeDetector = new TrapeDetector();
 
   // ===========================================================================
   // 2. ELEMENTOS DEL DOM
@@ -218,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
       offscreenCtx.drawImage(videoEl, 0, 0, targetW, targetH);
 
       const frameData = offscreenCtx.getImageData(0, 0, targetW, targetH);
-      const detection = detector.detect(frameData);
+      const detection = trapeDetector.detect(frameData) || detector.detect(frameData);
 
       const now = Date.now();
       if (detection && detection.url) {
@@ -350,15 +351,24 @@ document.addEventListener('DOMContentLoaded', () => {
     bgVal.textContent = bg;
 
     try {
-      NovaGenerator.renderToCanvas(url, previewCanvas, {
-        cellSize: 10,
-        margin: 3,
-        fgColor: fg,
-        bgColor: bg,
-        style: style,
-        logoIcon: logo === 'text' ? null : (logo || null),
-        logoText: logo === 'text' ? 'NOVA' : null
-      });
+      if (style === 'trapezoid') {
+        TrapeCode.renderToCanvas(url, previewCanvas, {
+          scale: 1.2,
+          isPrint: false,
+          title: "LAND ROVER",
+          subtitle: "GENUINE PARTS"
+        });
+      } else {
+        NovaGenerator.renderToCanvas(url, previewCanvas, {
+          cellSize: 10,
+          margin: 3,
+          fgColor: fg,
+          bgColor: bg,
+          style: style,
+          logoIcon: logo === 'text' ? null : (logo || null),
+          logoText: logo === 'text' ? 'NOVA' : null
+        });
+      }
     } catch (err) {
       console.warn("Error en generador:", err);
     }
@@ -463,18 +473,27 @@ document.addEventListener('DOMContentLoaded', () => {
   btnDownloadPng.addEventListener('click', () => {
     const url = inputUrl.value.trim() || 'https://google.com';
     const hdCanvas = document.createElement('canvas');
-    NovaGenerator.renderToCanvas(url, hdCanvas, {
-      cellSize: 32, // Alta resolución
-      margin: 4,
-      fgColor: genFgColor.value,
-      bgColor: genBgColor.value,
-      style: genStyle.value,
-      logoIcon: genLogo.value === 'text' ? null : (genLogo.value || null),
-      logoText: genLogo.value === 'text' ? 'NOVA' : null
-    });
+    if (genStyle.value === 'trapezoid') {
+      TrapeCode.renderToCanvas(url, hdCanvas, {
+        scale: 3,
+        isPrint: false,
+        title: "LAND ROVER",
+        subtitle: "GENUINE PARTS"
+      });
+    } else {
+      NovaGenerator.renderToCanvas(url, hdCanvas, {
+        cellSize: 32, // Alta resolución
+        margin: 4,
+        fgColor: genFgColor.value,
+        bgColor: genBgColor.value,
+        style: genStyle.value,
+        logoIcon: genLogo.value === 'text' ? null : (genLogo.value || null),
+        logoText: genLogo.value === 'text' ? 'NOVA' : null
+      });
+    }
 
     const a = document.createElement('a');
-    a.download = `novacode-${Date.now()}.png`;
+    a.download = `trapecode-${Date.now()}.png`;
     a.href = hdCanvas.toDataURL('image/png');
     a.click();
   });
