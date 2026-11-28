@@ -3,345 +3,192 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b110e">
-  <title>Taller & Depósito - Escáner de Inventario NovaCode</title>
+  <meta name="theme-color" content="#0a0f0d">
+  <title>Taller Land Rover - Escáner NovaCode</title>
   <link rel="stylesheet" href="css/style.css">
-  <style>
-    .admin-container {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-
-    /* Scanner Viewport Box */
-    .scanner-workstation {
-      background: #000;
-      border: 2px solid var(--accent-light-green);
-      border-radius: var(--radius-lg);
-      position: relative;
-      height: 380px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), 0 0 25px rgba(82, 183, 136, 0.2);
-    }
-
-    #admin-video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    #admin-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
-    .scanner-mode-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-    }
-
-    .mode-btn {
-      background: var(--bg-card);
-      border: 2px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 14px 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.85rem;
-      transition: all 0.2s;
-    }
-
-    .mode-btn.active-sell {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: var(--danger);
-      color: #fff;
-      box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
-    }
-
-    .mode-btn.active-add {
-      background: rgba(82, 183, 136, 0.15);
-      border-color: var(--accent-light-green);
-      color: #fff;
-      box-shadow: 0 0 15px rgba(82, 183, 136, 0.3);
-    }
-
-    .mode-btn.active-info {
-      background: rgba(0, 242, 254, 0.15);
-      border-color: var(--accent-cyan);
-      color: #fff;
-      box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
-    }
-
-    /* Activity Notification Banner */
-    .scan-toast {
-      position: absolute;
-      top: 16px;
-      left: 16px;
-      right: 16px;
-      background: rgba(18, 28, 23, 0.95);
-      border: 1px solid var(--accent-cyan);
-      padding: 12px 16px;
-      border-radius: var(--radius-md);
-      backdrop-filter: blur(10px);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      transform: translateY(-120%);
-      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      z-index: 50;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-    }
-
-    .scan-toast.show {
-      transform: translateY(0);
-    }
-
-    /* Inventory Table */
-    .inventory-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .table-responsive {
-      overflow-x: auto;
-    }
-
-    .inv-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-      text-align: left;
-    }
-
-    .inv-table th {
-      padding: 12px 14px;
-      color: var(--text-muted);
-      border-bottom: 2px solid var(--border-color);
-      font-weight: 600;
-      text-transform: uppercase;
-      font-size: 0.75rem;
-      letter-spacing: 0.5px;
-    }
-
-    .inv-table td {
-      padding: 14px;
-      border-bottom: 1px solid var(--border-color);
-      vertical-align: middle;
-    }
-
-    .stock-counter {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .stock-badge-num {
-      font-weight: 800;
-      font-size: 1rem;
-      min-width: 30px;
-      text-align: center;
-    }
-
-    .btn-qty {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #fff;
-      font-weight: 900;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.15s;
-    }
-    .btn-qty:hover { background: var(--accent-emerald); }
-    .btn-qty-sub:hover { background: var(--danger); }
-
-    /* Print Batch Sheet (oculto en pantalla, visible al imprimir) */
-    @media print {
-      body * { visibility: hidden; }
-      #batch-print-area, #batch-print-area * { visibility: visible; }
-      #batch-print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        display: grid !important;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 20px;
-      }
-    }
-  </style>
 </head>
 <body>
 
-  <!-- Header -->
-  <header class="site-header">
-    <a href="index.html" class="brand-wrapper">
-      <div class="lr-oval-logo">Land Rover</div>
-      <div class="brand-title">
-        <span class="brand-name">Panel Taller & Depósito</span>
-        <span class="brand-subtitle">Control de Inventario NovaCode</span>
-      </div>
-    </a>
-    <div class="nav-actions">
-      <a href="index.html" class="btn-nav">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-        <span>Ver Catálogo</span>
+  <div class="mobile-app-shell">
+
+    <!-- Header Móvil -->
+    <header class="mobile-header">
+      <a href="index.html" class="brand-wrapper">
+        <div class="lr-oval-logo">Land Rover</div>
+        <div class="brand-title">
+          <span class="brand-name">Taller & Stock</span>
+          <span class="brand-subtitle">Escáner NovaCode</span>
+        </div>
       </a>
-    </div>
-  </header>
+      <a href="index.html" class="btn-icon-action" style="padding: 6px 12px; font-size: 0.78rem; text-decoration: none; display: flex; align-items: center; gap: 4px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span>Tienda</span>
+      </a>
+    </header>
 
-  <main class="admin-container">
+    <!-- Contenido Principal -->
+    <main class="mobile-content">
 
-    <!-- Selector de Modo de Escaneo -->
-    <div class="scanner-mode-bar">
-      <button id="btn-mode-sell" class="mode-btn active-sell">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-        <span>MODO VENTA</span>
-        <small style="font-size: 0.7rem; font-weight: 500; opacity: 0.8;">Descontar 1 al escanear</small>
-      </button>
+      <!-- Selector de Modo de Escaneo Táctil -->
+      <div class="mobile-mode-grid">
+        <button id="btn-mode-sell" class="mobile-mode-btn sell-active">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+          <span>VENDER (-1)</span>
+        </button>
 
-      <button id="btn-mode-add" class="mode-btn">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-        <span>MODO INGRESO</span>
-        <small style="font-size: 0.7rem; font-weight: 500; opacity: 0.8;">Sumar stock al escanear</small>
-      </button>
-
-      <button id="btn-mode-info" class="mode-btn">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-        <span>MODO FICHA</span>
-        <small style="font-size: 0.7rem; font-weight: 500; opacity: 0.8;">Ver detalles del repuesto</small>
-      </button>
-    </div>
-
-    <!-- Puesto de Escaneo con Cámara -->
-    <div class="scanner-workstation">
-      <video id="admin-video" playsinline muted autoplay></video>
-      <canvas id="admin-canvas"></canvas>
-
-      <!-- Toast de notificación de escaneo -->
-      <div id="scan-toast" class="scan-toast">
-        <div>
-          <div id="toast-title" style="font-weight: 800; font-size: 0.95rem; color: #fff;">¡Venta Registrada!</div>
-          <div id="toast-desc" style="font-size: 0.8rem; color: var(--text-muted);">Stock actualizado</div>
-        </div>
-        <div id="toast-badge" class="badge-stock badge-in-stock">Stock: 5</div>
+        <button id="btn-mode-add" class="mobile-mode-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+          <span>INGRESAR (+1)</span>
+        </button>
       </div>
 
-      <!-- Retícula central -->
-      <div style="position: absolute; pointer-events: none; width: 220px; height: 220px; border: 2px dashed rgba(0, 242, 254, 0.6); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);">
-      </div>
-    </div>
+      <!-- Visor de Escaneo con Cámara para Celular -->
+      <div class="admin-scanner-viewport">
+        <video id="admin-video" playsinline muted autoplay></video>
+        <canvas id="admin-canvas"></canvas>
 
-    <!-- Barra de ingreso manual o pistola lectora -->
-    <div style="display: flex; gap: 10px;">
-      <input type="text" id="manual-oem-input" class="search-input" style="padding-left: 20px;" placeholder="Ingresar OEM manualmente o con lector láser (ej. LR013148)...">
-      <button id="btn-manual-trigger" class="btn-nav" style="background: var(--accent-emerald); color: #fff; padding: 0 24px; white-space: nowrap;">
-        Aplicar
-      </button>
-    </div>
-
-    <!-- Tabla de Inventario de Repuestos -->
-    <div class="inventory-card">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <h2 style="font-size: 1.25rem; font-weight: 800;">Inventario de Repuestos Land Rover</h2>
-          <p style="font-size: 0.82rem; color: var(--text-muted);">Gestión en tiempo real de stock y trazabilidad.</p>
+        <!-- Retícula de Apuntado -->
+        <div style="position: absolute; pointer-events: none; width: 160px; height: 160px; border: 2px dashed rgba(0, 242, 254, 0.75); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);">
         </div>
-        <div style="display: flex; gap: 10px;">
-          <button id="btn-batch-print" class="btn-nav" style="background: rgba(233, 196, 106, 0.15); border-color: var(--accent-dakar); color: var(--accent-dakar);">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-            Imprimir Etiquetas en Lote
+
+        <!-- Notificación Toast de Escaneo -->
+        <div id="scan-toast" class="mobile-scan-toast">
+          <div>
+            <div id="toast-title" style="font-weight: 800; font-size: 0.88rem; color: #fff;">¡Venta Registrada!</div>
+            <div id="toast-desc" style="font-size: 0.74rem; color: var(--text-muted);">Stock actualizado</div>
+          </div>
+          <div id="toast-badge" class="badge-stock badge-in-stock">Stock: 5</div>
+        </div>
+      </div>
+
+      <!-- Barra de ingreso rápido o pistola USB/Bluetooth -->
+      <div style="display: flex; gap: 8px;">
+        <input type="text" id="manual-oem-input" class="search-input" style="padding-left: 14px; height: 44px; font-size: 0.88rem;" placeholder="Escanear o ingresar OEM manual...">
+        <button id="btn-manual-trigger" class="btn-buy-wa" style="width: auto; padding: 0 16px; height: 44px; background: var(--accent-emerald); font-size: 0.85rem;">
+          Aplicar
+        </button>
+      </div>
+
+      <!-- Encabezado de Inventario -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+        <div>
+          <h2 style="font-size: 1.1rem; font-weight: 800; color: #fff;">Inventario del Taller</h2>
+          <span id="inv-count-badge" style="font-size: 0.74rem; color: var(--text-muted);">0 repuestos registrados</span>
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button id="btn-batch-print" class="btn-icon-action" style="padding: 6px 10px; font-size: 0.74rem;" title="Imprimir etiquetas">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+            <span>Etiquetas</span>
           </button>
-          <button id="btn-add-part" class="btn-nav" style="background: var(--accent-emerald); color: #fff;">
-            + Nuevo Repuesto
+          <button id="btn-add-part" class="btn-buy-wa" style="width: auto; padding: 6px 12px; font-size: 0.78rem; height: auto;">
+            + Nuevo
           </button>
         </div>
       </div>
 
-      <div class="table-responsive">
-        <table class="inv-table">
-          <thead>
-            <tr>
-              <th>OEM / ID</th>
-              <th>Repuesto</th>
-              <th>Modelos</th>
-              <th>Precio ARS / USD</th>
-              <th>Stock Actual</th>
-              <th>Ventas</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="inventory-tbody">
-            <!-- Carga dinámica -->
-          </tbody>
-        </table>
+      <!-- Lista Táctil de Inventario -->
+      <div id="inventory-list" class="inventory-list">
+        <!-- Renderizado dinámico -->
       </div>
-    </div>
 
-    <!-- Área de Impresión en Lote (Oculta en pantalla) -->
-    <div id="batch-print-area" style="display: none;"></div>
+    </main>
 
-  </main>
+    <!-- Barra de Navegación Inferior Móvil -->
+    <nav class="mobile-bottom-nav">
+      <a href="index.html" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        <span>Catálogo</span>
+      </a>
+      <a href="admin.html" class="nav-item active nav-item-scanner">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+        <span>Escáner</span>
+      </a>
+      <button id="btn-nav-add" class="nav-item" style="border: none; background: none; font-family: inherit;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+        <span>+ Repuesto</span>
+      </button>
+      <a href="https://wa.me/5491100000000" target="_blank" class="nav-item">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+        <span>WhatsApp</span>
+      </a>
+    </nav>
 
-  <!-- Modal para Crear/Editar Repuesto -->
+  </div>
+
+  <!-- Modal Bottom Drawer: Crear / Editar Repuesto -->
   <div id="part-edit-modal" class="modal-overlay">
-    <div class="modal-card">
-      <h3 id="edit-modal-title" style="font-size: 1.2rem; color: #fff;">Nuevo Repuesto Land Rover</h3>
-      <div style="display: flex; flex-direction: column; gap: 12px;">
+    <div class="bottom-drawer">
+      <div class="drawer-drag-pill"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3 id="edit-modal-title" style="font-size: 1.1rem; color: #fff;">Nuevo Repuesto Land Rover</h3>
+        <button id="btn-cancel-edit-x" style="background: none; border: none; color: #fff; font-size: 1.3rem; cursor: pointer;">✕</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 6px;">
         <div>
-          <label style="font-size: 0.8rem; color: var(--text-muted);">Número de Parte OEM (ej. LR098765)</label>
-          <input type="text" id="edit-oem" class="search-input" style="padding: 10px 14px; margin-top: 4px;">
+          <label style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Número de Parte OEM (ej. LR013148)</label>
+          <input type="text" id="edit-oem" class="search-input" style="padding: 10px 14px; margin-top: 4px; text-transform: uppercase;" placeholder="LR013148">
         </div>
         <div>
-          <label style="font-size: 0.8rem; color: var(--text-muted);">Nombre del Repuesto</label>
-          <input type="text" id="edit-name" class="search-input" style="padding: 10px 14px; margin-top: 4px;">
+          <label style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Nombre del Repuesto</label>
+          <input type="text" id="edit-name" class="search-input" style="padding: 10px 14px; margin-top: 4px;" placeholder="Compresor Suspensión Neumática">
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div>
-            <label style="font-size: 0.8rem; color: var(--text-muted);">Precio ARS ($)</label>
-            <input type="number" id="edit-price-ars" class="search-input" style="padding: 10px 14px; margin-top: 4px;">
+            <label style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Precio ARS ($)</label>
+            <input type="number" id="edit-price-ars" class="search-input" style="padding: 10px 14px; margin-top: 4px;" placeholder="450000">
           </div>
           <div>
-            <label style="font-size: 0.8rem; color: var(--text-muted);">Stock Inicial</label>
-            <input type="number" id="edit-stock" class="search-input" style="padding: 10px 14px; margin-top: 4px;">
+            <label style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Stock Inicial</label>
+            <input type="number" id="edit-stock" class="search-input" style="padding: 10px 14px; margin-top: 4px;" value="3">
           </div>
         </div>
         <div>
-          <label style="font-size: 0.8rem; color: var(--text-muted);">Modelos Compatibles (separados por coma)</label>
-          <input type="text" id="edit-models" class="search-input" style="padding: 10px 14px; margin-top: 4px;" placeholder="Defender 110, Discovery 3">
+          <label style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Modelos Compatibles (separados por coma)</label>
+          <input type="text" id="edit-models" class="search-input" style="padding: 10px 14px; margin-top: 4px;" placeholder="Discovery 3, Discovery 4, Range Rover Sport">
         </div>
       </div>
-      <div style="display: flex; gap: 10px; margin-top: 10px;">
-        <button id="btn-save-part" class="btn-nav" style="flex: 1; justify-content: center; background: var(--accent-emerald); color: #fff;">Guardar Repuesto</button>
-        <button id="btn-cancel-edit" class="btn-nav" style="flex: 1; justify-content: center;">Cancelar</button>
+
+      <div style="display: flex; gap: 10px; margin-top: 14px;">
+        <button id="btn-save-part" class="btn-buy-wa" style="flex: 2; justify-content: center; background: var(--accent-emerald);">
+          Guardar Repuesto
+        </button>
+        <button id="btn-cancel-edit" class="btn-icon-action" style="flex: 1; justify-content: center;">
+          Cancelar
+        </button>
       </div>
     </div>
   </div>
+
+  <!-- Modal Bottom Drawer: Sticker NovaCode Individual -->
+  <div id="sticker-single-modal" class="modal-overlay">
+    <div class="bottom-drawer">
+      <div class="drawer-drag-pill"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="font-size: 1.05rem; color: #fff;">Etiqueta NovaCode</h3>
+        <button id="btn-close-single-sticker" style="background: none; border: none; color: #fff; font-size: 1.2rem; cursor: pointer;">✕</button>
+      </div>
+
+      <div class="printable-sticker">
+        <div style="display: flex; justify-content: space-between; width: 100%; border-bottom: 2px solid #000; padding-bottom: 4px;">
+          <span style="font-weight: 900; font-size: 0.85rem;">LAND ROVER OEM</span>
+          <span id="single-sticker-id" style="font-size: 0.75rem; font-family: monospace;"></span>
+        </div>
+        <div id="single-sticker-name" style="font-size: 0.95rem; font-weight: 800;"></div>
+        <div id="single-sticker-oem" style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;"></div>
+        <canvas id="single-sticker-canvas" style="width: 170px; height: 170px;"></canvas>
+        <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">Escanear con NovaCode Scanner</div>
+      </div>
+
+      <div style="display: flex; gap: 8px;">
+        <button id="btn-print-single-sticker" class="btn-buy-wa" style="background: var(--accent-emerald);">Imprimir Etiqueta</button>
+        <button id="btn-download-single-sticker" class="btn-icon-action" style="flex: 1;">Guardar PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Área de Impresión en Lote (Oculta en pantalla, visible al imprimir) -->
+  <div id="batch-print-area" style="display: none;"></div>
 
   <!-- Scripts -->
   <script src="js/codec.js"></script>
@@ -352,11 +199,12 @@
     document.addEventListener('DOMContentLoaded', () => {
 
       // Estado
-      let currentMode = 'sell'; // 'sell', 'add', 'info'
+      let currentMode = 'sell'; // 'sell' o 'add'
       let isScanning = true;
       let lastScannedOEM = null;
       let lastScanTime = 0;
       const cooldownMs = 2000;
+      let activeStickerPart = null;
 
       const video = document.getElementById('admin-video');
       const canvas = document.getElementById('admin-canvas');
@@ -366,10 +214,10 @@
       const toastDesc = document.getElementById('toast-desc');
       const toastBadge = document.getElementById('toast-badge');
 
-      const tbody = document.getElementById('inventory-tbody');
+      const invList = document.getElementById('inventory-list');
+      const invCountBadge = document.getElementById('inv-count-badge');
       const btnModeSell = document.getElementById('btn-mode-sell');
       const btnModeAdd = document.getElementById('btn-mode-add');
-      const btnModeInfo = document.getElementById('btn-mode-info');
 
       const manualInput = document.getElementById('manual-oem-input');
       const btnManualTrigger = document.getElementById('btn-manual-trigger');
@@ -379,13 +227,25 @@
       // Modal Edit
       const modalEdit = document.getElementById('part-edit-modal');
       const btnAddPart = document.getElementById('btn-add-part');
+      const btnNavAdd = document.getElementById('btn-nav-add');
       const btnCancelEdit = document.getElementById('btn-cancel-edit');
+      const btnCancelEditX = document.getElementById('btn-cancel-edit-x');
       const btnSavePart = document.getElementById('btn-save-part');
       const editOEM = document.getElementById('edit-oem');
       const editName = document.getElementById('edit-name');
       const editPriceARS = document.getElementById('edit-price-ars');
       const editStock = document.getElementById('edit-stock');
       const editModels = document.getElementById('edit-models');
+
+      // Modal Single Sticker
+      const modalSingleSticker = document.getElementById('sticker-single-modal');
+      const btnCloseSingleSticker = document.getElementById('btn-close-single-sticker');
+      const singleStickerCanvas = document.getElementById('single-sticker-canvas');
+      const singleStickerName = document.getElementById('single-sticker-name');
+      const singleStickerOEM = document.getElementById('single-sticker-oem');
+      const singleStickerId = document.getElementById('single-sticker-id');
+      const btnPrintSingleSticker = document.getElementById('btn-print-single-sticker');
+      const btnDownloadSingleSticker = document.getElementById('btn-download-single-sticker');
 
       const detector = new NovaDetector();
 
@@ -401,16 +261,16 @@
           osc.type = 'sine';
 
           if (isSell) {
-            // Chime de venta tipo caja registradora
-            osc.frequency.setValueAtTime(659.25, now); // E5
-            osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.15); // C6
+            // Chime agudo caja registradora
+            osc.frequency.setValueAtTime(659.25, now);
+            osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.15);
           } else {
-            // Chime de ingreso
+            // Chime ingreso bodega
             osc.frequency.setValueAtTime(440.00, now);
             osc.frequency.exponentialRampToValueAtTime(880.00, now + 0.15);
           }
 
-          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.setValueAtTime(0.35, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
@@ -426,14 +286,17 @@
       // Modos
       function setMode(mode) {
         currentMode = mode;
-        btnModeSell.className = 'mode-btn ' + (mode === 'sell' ? 'active-sell' : '');
-        btnModeAdd.className = 'mode-btn ' + (mode === 'add' ? 'active-add' : '');
-        btnModeInfo.className = 'mode-btn ' + (mode === 'info' ? 'active-info' : '');
+        if (mode === 'sell') {
+          btnModeSell.className = 'mobile-mode-btn sell-active';
+          btnModeAdd.className = 'mobile-mode-btn';
+        } else {
+          btnModeSell.className = 'mobile-mode-btn';
+          btnModeAdd.className = 'mobile-mode-btn add-active';
+        }
       }
 
       btnModeSell.addEventListener('click', () => setMode('sell'));
       btnModeAdd.addEventListener('click', () => setMode('add'));
-      btnModeInfo.addEventListener('click', () => setMode('info'));
 
       // Iniciar cámara
       async function startAdminCamera() {
@@ -470,7 +333,6 @@
           const res = detector.detect(frame);
 
           if (res && res.url) {
-            // Dibujar recuadro de seguimiento
             const sx = canvas.width / w;
             const sy = canvas.height / h;
             ctx.strokeStyle = '#00f2fe';
@@ -495,13 +357,11 @@
       }
 
       function handleDetectedUrl(url) {
-        // Extraer OEM de la URL (ej: ?part=RNB000740)
         let oem = "";
         try {
           const u = new URL(url);
           oem = u.searchParams.get('part') || "";
         } catch (e) {
-          // Si era texto plano
           oem = url.trim();
         }
 
@@ -513,12 +373,11 @@
         const part = LRCatalog.getByOEM(oem) || LRCatalog.getById(oem);
 
         if (!part) {
-          showToast("Repuesto No Encontrado", `OEM ${oem} no existe en catálogo.`, "Error", false);
+          showToast("Repuesto No Encontrado", `OEM ${oem} no existe en catálogo`, "Error", false);
           return;
         }
 
         if (currentMode === 'sell') {
-          // MARCAR VENDIDO / RESTAR 1
           const res = LRCatalog.markSold(part.oem, 1);
           if (res.success) {
             playChime(true);
@@ -527,16 +386,12 @@
             showToast("¡Sin Stock!", `No quedan unidades de ${part.oem}`, "Agotado", false);
           }
         } else if (currentMode === 'add') {
-          // AGREGAR STOCK (+1)
           const updated = LRCatalog.addStock(part.oem, 1);
           playChime(false);
           showToast("¡Stock Añadido! (+1)", `${part.name} (${part.oem})`, `Total: ${updated.stock}`, true);
-        } else if (currentMode === 'info') {
-          // MODO FICHA
-          showToast("Ficha de Repuesto", `${part.name} • OEM ${part.oem}`, `$${part.priceARS.toLocaleString('es-AR')}`, true);
         }
 
-        renderInventoryTable();
+        renderInventoryList();
       }
 
       function showToast(title, desc, badge, isSuccess) {
@@ -560,71 +415,122 @@
         if (e.key === 'Enter') btnManualTrigger.click();
       });
 
-      // Renderizar tabla
-      function renderInventoryTable() {
+      // Renderizar inventario móvil
+      function renderInventoryList() {
         const parts = LRCatalog.getAll();
-        tbody.innerHTML = parts.map(p => `
-          <tr>
-            <td>
-              <span class="oem-tag">${p.oem}</span>
-              <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">${p.id}</div>
-            </td>
-            <td>
-              <strong style="color: #fff;">${p.name}</strong>
-              <div style="font-size: 0.78rem; color: var(--accent-light-green);">${p.brand}</div>
-            </td>
-            <td>
-              <div style="font-size: 0.78rem; color: var(--text-muted);">${p.models.slice(0, 2).join(', ')}</div>
-            </td>
-            <td>
-              <strong style="color: #fff;">$${p.priceARS.toLocaleString('es-AR')}</strong>
-              <div style="font-size: 0.75rem; color: var(--text-muted);">u$s ${p.priceUSD}</div>
-            </td>
-            <td>
-              <div class="stock-counter">
-                <button class="btn-qty btn-qty-sub" onclick="subStock('${p.id}')">-</button>
-                <span class="stock-badge-num ${p.stock === 0 ? 'color: var(--danger);' : ''}">${p.stock}</span>
-                <button class="btn-qty" onclick="addStock('${p.id}')">+</button>
+        invCountBadge.textContent = `${parts.length} repuestos registrados`;
+
+        if (parts.length === 0) {
+          invList.innerHTML = `
+            <div class="empty-state" style="padding: 24px 16px;">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+              <h3>Inventario Vacío</h3>
+              <p>No hay repuestos registrados aún en la base de datos local. Presiona <strong>+ Nuevo</strong> para registrar el primer repuesto.</p>
+            </div>
+          `;
+          return;
+        }
+
+        invList.innerHTML = parts.map(p => `
+          <div class="inv-card-item">
+            <div class="inv-card-top">
+              <div>
+                <span class="oem-tag">OEM ${p.oem}</span>
+                <div style="font-size: 0.95rem; font-weight: 800; color: #fff; margin-top: 4px;">${p.name}</div>
+                <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
+                  ${p.models ? p.models.slice(0, 2).join(', ') : ''}
+                </div>
               </div>
-            </td>
-            <td style="font-weight: 700; color: var(--accent-cyan);">${p.soldCount || 0}</td>
-            <td>
-              <button class="btn-nav" style="padding: 4px 8px; font-size: 0.75rem;" onclick="window.open('index.html?part=${p.oem}', '_blank')">Ver</button>
-            </td>
-          </tr>
+              <div style="text-align: right;">
+                <div style="font-weight: 800; color: #fff; font-size: 0.92rem;">$${p.priceARS.toLocaleString('es-AR')}</div>
+                <div style="font-size: 0.72rem; color: var(--accent-light-green);">Ventas: ${p.soldCount || 0}</div>
+              </div>
+            </div>
+
+            <div class="inv-card-bottom">
+              <div style="display: flex; gap: 6px;">
+                <button class="btn-icon-action" style="padding: 6px 10px; font-size: 0.75rem;" onclick="openStickerModal('${p.oem}')">
+                  Sticker
+                </button>
+                <button class="btn-icon-action" style="padding: 6px 10px; font-size: 0.75rem;" onclick="window.open('index.html?part=${p.oem}', '_blank')">
+                  Ver
+                </button>
+              </div>
+
+              <div class="mobile-qty-counter">
+                <button class="btn-touch-qty btn-touch-sub" onclick="subStock('${p.id}')">-</button>
+                <span style="min-width: 34px; text-align: center; font-weight: 800; font-size: 1.05rem; color: ${p.stock === 0 ? 'var(--danger)' : '#fff'};">
+                  ${p.stock}
+                </span>
+                <button class="btn-touch-qty" onclick="addStock('${p.id}')">+</button>
+              </div>
+            </div>
+          </div>
         `).join('');
       }
 
       window.addStock = function(id) {
         LRCatalog.addStock(id, 1);
         playChime(false);
-        renderInventoryTable();
+        renderInventoryList();
       };
 
       window.subStock = function(id) {
         LRCatalog.markSold(id, 1);
         playChime(true);
-        renderInventoryTable();
+        renderInventoryList();
       };
 
+      window.openStickerModal = function(oem) {
+        const p = LRCatalog.getByOEM(oem);
+        if (!p) return;
+        activeStickerPart = p;
+        singleStickerName.textContent = p.name;
+        singleStickerOEM.textContent = `OEM: ${p.oem}`;
+        singleStickerId.textContent = p.id;
+
+        const url = LRCatalog.getNovaCodeUrl(p);
+        NovaGenerator.renderToCanvas(url, singleStickerCanvas, {
+          cellSize: 7,
+          margin: 2,
+          fgColor: '#000',
+          bgColor: '#fff'
+        });
+
+        modalSingleSticker.classList.add('show');
+      };
+
+      btnCloseSingleSticker.addEventListener('click', () => modalSingleSticker.classList.remove('show'));
+      btnPrintSingleSticker.addEventListener('click', () => window.print());
+      btnDownloadSingleSticker.addEventListener('click', () => {
+        if (!activeStickerPart) return;
+        const link = document.createElement('a');
+        link.download = `NovaCode-${activeStickerPart.oem}.png`;
+        link.href = singleStickerCanvas.toDataURL('image/png');
+        link.click();
+      });
+
       // Modal Crear Repuesto
-      btnAddPart.addEventListener('click', () => {
+      function openCreateModal() {
         editOEM.value = '';
         editName.value = '';
         editPriceARS.value = '';
-        editStock.value = '5';
+        editStock.value = '3';
         editModels.value = '';
         modalEdit.classList.add('show');
-      });
+      }
 
-      btnCancelEdit.addEventListener('click', () => {
-        modalEdit.classList.remove('show');
-      });
+      btnAddPart.addEventListener('click', openCreateModal);
+      btnNavAdd.addEventListener('click', openCreateModal);
+      if (window.location.hash === '#add') openCreateModal();
+
+      btnCancelEdit.addEventListener('click', () => modalEdit.classList.remove('show'));
+      btnCancelEditX.addEventListener('click', () => modalEdit.classList.remove('show'));
 
       btnSavePart.addEventListener('click', () => {
         const oem = editOEM.value.trim().toUpperCase();
         const name = editName.value.trim();
-        const priceARS = parseInt(editPriceARS.value, 10) || 100000;
+        const priceARS = parseInt(editPriceARS.value, 10) || 120000;
         const stock = parseInt(editStock.value, 10) || 1;
         const models = editModels.value.split(',').map(s => s.trim()).filter(Boolean);
 
@@ -636,25 +542,30 @@
         LRCatalog.createOrUpdatePart({
           oem,
           name,
-          brand: "OEM Repuesto",
-          category: "motor",
+          brand: "OEM Land Rover",
+          category: "general",
           priceARS,
           priceUSD: Math.round(priceARS / 1150),
           stock,
           soldCount: 0,
-          condition: "Nuevo",
+          condition: "Nuevo Original",
           description: "Repuesto Land Rover ingresado al taller.",
           models: models.length ? models : ["Defender", "Discovery"]
         });
 
         modalEdit.classList.remove('show');
-        renderInventoryTable();
+        renderInventoryList();
         showToast("Repuesto Creado", `${name} (${oem})`, `Stock: ${stock}`, true);
       });
 
-      // Impresión en Lote de Stickers para el Depósito
+      // Impresión en Lote de Stickers para Depósito
       btnBatchPrint.addEventListener('click', () => {
         const parts = LRCatalog.getAll();
+        if (parts.length === 0) {
+          alert("No hay repuestos registrados para imprimir.");
+          return;
+        }
+
         batchPrintArea.innerHTML = '';
         batchPrintArea.style.display = 'grid';
 
@@ -663,14 +574,14 @@
           stickerDiv.className = 'printable-sticker';
           stickerDiv.style.pageBreakInside = 'avoid';
           stickerDiv.innerHTML = `
-            <div class="sticker-header">
-              <span class="sticker-logo">LAND ROVER OEM</span>
+            <div style="display: flex; justify-content: space-between; width: 100%; border-bottom: 2px solid #000; padding-bottom: 4px;">
+              <span style="font-weight: 900; font-size: 0.85rem;">LAND ROVER OEM</span>
               <span style="font-size: 0.75rem; font-family: monospace;">${p.id}</span>
             </div>
-            <div class="sticker-part-name">${p.name}</div>
-            <div class="sticker-oem">${p.oem}</div>
-            <canvas id="batch-cv-${idx}" class="sticker-canvas" style="width: 140px; height: 140px;"></canvas>
-            <div class="sticker-footer">NovaCode Scanner • Stock Taller</div>
+            <div style="font-size: 0.95rem; font-weight: 800;">${p.name}</div>
+            <div style="font-size: 1.1rem; font-weight: 900; font-family: monospace; background: #000; color: #fff; padding: 2px 10px; border-radius: 4px;">${p.oem}</div>
+            <canvas id="batch-cv-${idx}" style="width: 150px; height: 150px;"></canvas>
+            <div style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: #555;">NovaCode Scanner • Stock Taller</div>
           `;
           batchPrintArea.appendChild(stickerDiv);
 
@@ -686,11 +597,11 @@
         setTimeout(() => {
           window.print();
           batchPrintArea.style.display = 'none';
-        }, 600);
+        }, 500);
       });
 
       startAdminCamera();
-      renderInventoryTable();
+      renderInventoryList();
     });
   </script>
 </body>
